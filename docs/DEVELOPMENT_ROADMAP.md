@@ -113,3 +113,10 @@ drift reports through an explicitly configured reader role. See the
 [MCP setup guide](mcp-security-tools.md). Live security logs, investigation
 evidence, stored explanations, external threat intelligence, and LangGraph
 agent orchestration remain planned.
+
+## React Security Dashboard (implemented)
+
+The React client integrates prediction submission/history, incident and alert
+inspection, health and drift report views. Analyst-authorized status updates,
+stored explanations, evidence timelines and MCP connection health remain
+pending backend support. See the [dashboard guide](react-dashboard.md).

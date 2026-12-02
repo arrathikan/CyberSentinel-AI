@@ -69,6 +69,11 @@ def test_prediction_and_alert_lifecycle(client_and_engine):
     history = client.get("/api/v1/predictions", params={"limit": 1}).json()
     assert history["items"][0]["id"] == attack["prediction_id"]
     assert history["items"][0]["label"] == "Attack"
+    attack_history = client.get(
+        "/api/v1/predictions", params={"prediction": 1, "limit": 1},
+    ).json()
+    assert attack_history["items"][0]["id"] == attack["prediction_id"]
+    assert client.get("/api/v1/predictions", params={"prediction": 2}).status_code == 422
     assert history["items"][0]["model_version"] == "2026.1"
     older = client.get("/api/v1/predictions", params={"limit": 1, "offset": 1}).json()
     assert older["items"][0]["id"] == benign["prediction_id"]

@@ -879,6 +879,13 @@ AI-generated reports are decision-support artifacts and should not automatically
 
 ---
 
+## React Security Dashboard
+
+The local React dashboard reads FastAPI predictions, alerts, incidents and
+drift reports. See the [frontend setup, screenshot, and API guide](docs/react-dashboard.md).
+
+---
+
 ## Local MCP Security Tools
 
 The local stdio server exposes read-only incident, alert, and model tools.
