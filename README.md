@@ -879,6 +879,13 @@ AI-generated reports are decision-support artifacts and should not automatically
 
 ---
 
+## Local MCP Security Tools
+
+The local stdio server exposes read-only incident, alert, and model tools.
+See the [MCP setup and permissions guide](docs/mcp-security-tools.md).
+
+---
+
 ## Network Behavior Drift Monitoring
 
 The backend compares recent input distributions with a versioned training

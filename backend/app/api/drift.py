@@ -222,13 +222,19 @@ def latest_payload(db: Session, report: DriftReport) -> LatestDrift:
 
 
 def latest_report(request: Request, db: Session) -> DriftReport:
-    key = model_key(model_identity(request.app.state.predictor))
+    return query_latest_report(
+        db, model_identity(request.app.state.predictor), request.app.state.drift_policy.source
+    )
+
+
+def query_latest_report(db: Session, identity: ModelIdentity, source: str) -> DriftReport:
+    key = model_key(identity)
     report = db.scalar(
         select(DriftReport)
         .join(DriftReference)
         .where(
             DriftReference.model_key == key,
-            DriftReport.source == request.app.state.drift_policy.source,
+            DriftReport.source == source,
         )
         .order_by(DriftReport.window_end.desc(), DriftReport.id.desc())
         .limit(1)
