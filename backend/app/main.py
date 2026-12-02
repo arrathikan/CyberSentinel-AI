@@ -17,6 +17,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from backend.app.api.correlation import CorrelationPolicy
 from backend.app.api.drift import DriftPolicy, router as drift_router
 from backend.app.api.incidents import router as incidents_router
+from backend.app.api.investigations import router as investigations_router
 from backend.app.api.predictions import router
 from backend.app.api.records import router as records_router
 from backend.app.api.severity import SeverityPolicy
@@ -50,6 +51,7 @@ app.include_router(router)
 app.include_router(records_router)
 app.include_router(incidents_router)
 app.include_router(drift_router)
+app.include_router(investigations_router)
 
 
 @app.exception_handler(RequestValidationError)

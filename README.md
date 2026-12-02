@@ -879,6 +879,13 @@ AI-generated reports are decision-support artifacts and should not automatically
 
 ---
 
+## LangGraph Investigation
+
+Run a bounded, source-referenced security investigation from the dashboard
+using the existing local MCP tools. See the [architecture and setup guide](docs/langgraph-investigation.md).
+
+---
+
 ## React Security Dashboard
 
 The local React dashboard reads FastAPI predictions, alerts, incidents and

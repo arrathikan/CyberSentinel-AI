@@ -3,7 +3,7 @@ name: Dashboard frontend checks
 on:
   pull_request:
   push:
-    branches: [main, feature/react-security-dashboard]
+    branches: [main, feature/langgraph-investigation]
 
 permissions:
   contents: read

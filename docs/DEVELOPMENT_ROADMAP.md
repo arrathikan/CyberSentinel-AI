@@ -111,12 +111,19 @@ metadata requirements, and evaluation methodology.
 The stdio server and client read persisted incidents, alerts, predictions, and
 drift reports through an explicitly configured reader role. See the
 [MCP setup guide](mcp-security-tools.md). Live security logs, investigation
-evidence, stored explanations, external threat intelligence, and LangGraph
-agent orchestration remain planned.
+evidence, stored explanations, and external threat intelligence remain planned.
 
 ## React Security Dashboard (implemented)
 
 The React client integrates prediction submission/history, incident and alert
 inspection, health and drift report views. Analyst-authorized status updates,
-stored explanations, evidence timelines and MCP connection health remain
+stored explanations, external evidence timelines and MCP connection health remain
 pending backend support. See the [dashboard guide](react-dashboard.md).
+
+## LangGraph Investigation (implemented)
+
+The deterministic five-stage graph verifies stored incident evidence through
+local MCP, persists progress and reports in PostgreSQL, and exposes protected
+controls in the Investigation Center. Optional LLM reasoning, external incident
+timelines, and human-approved response simulation remain planned. See the
+[investigation guide](langgraph-investigation.md).

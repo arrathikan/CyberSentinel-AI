@@ -1,3 +1,4 @@
+import { InvestigationWorkflow } from "./InvestigationWorkflow";
 import { useState } from "react";
 import {
   Link,
@@ -509,7 +510,8 @@ export function Investigation() {
         )}
       </Panel>
       {id && <IncidentInspector key={id} id={id} investigation />}
-      <Panel title="Investigation timeline and evidence">
+      {validId(id) && <InvestigationWorkflow key={id} incidentId={id} />}
+      <Panel title="External evidence and timeline">
         <State
           kind="unavailable"
           message="Timeline, evidence references, and analyst notes are unavailable in the current backend."
