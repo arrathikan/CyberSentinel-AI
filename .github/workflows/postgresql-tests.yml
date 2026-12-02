@@ -3,7 +3,7 @@ name: PostgreSQL backend tests
 on:
   pull_request:
   push:
-    branches: [main, feature/mcp-security-tools]
+    branches: [main, feature/react-security-dashboard]
 
 permissions:
   contents: read

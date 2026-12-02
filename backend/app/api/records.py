@@ -115,14 +115,19 @@ def alert_detail(db: Session, alert: SecurityAlert) -> AlertDetail:
 
 
 @router.get("/predictions")
-def prediction_history(db: Database, limit: Limit = 50, offset: Offset = 0) -> Page[PredictionRecord]:
+def prediction_history(
+    db: Database, limit: Limit = 50, offset: Offset = 0,
+    prediction: Annotated[int | None, Query(ge=0, le=1)] = None,
+) -> Page[PredictionRecord]:
+    filters = [] if prediction is None else [Prediction.prediction == prediction]
     rows = db.scalars(
-        select(Prediction).order_by(Prediction.created_at.desc(), Prediction.id.desc())
+        select(Prediction).where(*filters)
+        .order_by(Prediction.created_at.desc(), Prediction.id.desc())
         .limit(limit).offset(offset)
     )
     return Page(
         items=[PredictionRecord.model_validate(row) for row in rows],
-        total=db.scalar(select(func.count()).select_from(Prediction)),
+        total=db.scalar(select(func.count()).select_from(Prediction).where(*filters)),
         limit=limit,
         offset=offset,
     )

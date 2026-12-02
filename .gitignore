@@ -56,3 +56,6 @@ htmlcov/
 # Temporary files
 *.tmp
 *.bak
+# Frontend browser test artifacts
+frontend/test-results/
+frontend/playwright-report/
