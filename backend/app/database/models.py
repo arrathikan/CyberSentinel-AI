@@ -19,6 +19,7 @@ from sqlalchemy import (
     JSON,
     String,
     Text,
+    text,
     UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -276,3 +277,29 @@ class DriftFeatureResult(Base):
     position: Mapped[int] = mapped_column(primary_key=True)
     status: Mapped[str] = mapped_column(String(24))
     metrics: Mapped[dict] = mapped_column(JSON)
+
+
+class Investigation(Base):
+    __tablename__ = "investigations"
+    __table_args__ = (
+        UniqueConstraint("incident_id", "request_key", name="uq_investigation_request"),
+        CheckConstraint(
+            "status IN ('running', 'completed', 'completed_with_gaps', 'failed')",
+            name="ck_investigation_status",
+        ),
+        Index(
+            "uq_investigation_running", "incident_id", unique=True,
+            postgresql_where=text("status = 'running'"),
+            sqlite_where=text("status = 'running'"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    incident_id: Mapped[int] = mapped_column(ForeignKey("incidents.id"), index=True)
+    request_key: Mapped[str] = mapped_column(String(36))
+    status: Mapped[str] = mapped_column(String(24))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    events: Mapped[list] = mapped_column(JSON)
+    report: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+    failure: Mapped[str | None] = mapped_column(Text)
