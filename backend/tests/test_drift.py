@@ -164,6 +164,19 @@ def test_monitoring_api_and_database(client_and_engine, tmp_path, monkeypatch):
     assert report["status"] == "drifted" and report["source"] == "synthetic"
     assert response.json()["warning"]["features"][0]["feature_name"] == "score"
     report_id = report["id"]
+    assert (
+        client.get(
+            "/api/v1/model/drift/history",
+            params={"start": "0001-01-01T00:00:00+01:00"},
+        ).status_code
+        == 422
+    )
+    bounds = {
+        "start": window[0].astimezone(timezone(timedelta(hours=5))).isoformat(),
+        "end": now.astimezone(timezone(timedelta(hours=-4))).isoformat(),
+    }
+    filtered = client.get("/api/v1/model/drift/history", params=bounds).json()
+    assert any(item["id"] == report_id for item in filtered["items"])
     assert client.get("/api/v1/model/drift").json()["report"]["id"] == report_id
     assert (
         client.get("/api/v1/model/drift/history?limit=1").json()["items"][0]["id"]

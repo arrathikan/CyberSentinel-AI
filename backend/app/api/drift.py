@@ -251,6 +251,11 @@ def drift_history(
     start: AwareDatetime | None = None,
     end: AwareDatetime | None = None,
 ) -> Page[ReportSummary]:
+    try:
+        start = start.astimezone(timezone.utc) if start is not None else None
+        end = end.astimezone(timezone.utc) if end is not None else None
+    except OverflowError as exc:
+        raise HTTPException(422, "History bounds must be representable in UTC") from exc
     filters = []
     if start is not None and end is not None and start >= end:
         raise HTTPException(422, "start must be before end")
