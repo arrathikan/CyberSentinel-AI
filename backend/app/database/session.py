@@ -56,6 +56,7 @@ def create_db_engine(url: str | None = None):
 
     engine_kwargs: dict[str, Any] = {
         "pool_pre_ping": True,
+        "hide_parameters": True,
         "echo": os.getenv("DEBUG", "false").lower() in ("true", "1", "yes"),
     }
 

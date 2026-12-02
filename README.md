@@ -879,6 +879,14 @@ AI-generated reports are decision-support artifacts and should not automatically
 
 ---
 
+## Network Behavior Drift Monitoring
+
+The backend compares recent input distributions with a versioned training
+reference using PSI and KS. See the [setup and API guide](docs/drift-monitoring.md)
+and [development roadmap](docs/DEVELOPMENT_ROADMAP.md).
+
+---
+
 ## 🔮 Future Enhancements
 
 Potential future improvements include:
@@ -887,7 +895,7 @@ Potential future improvements include:
 - Real-time network event ingestion
 - Advanced anomaly detection
 - Additional threat intelligence providers
-- Model drift monitoring
+- Automated drift scheduling and a visual history dashboard
 - Explainable AI techniques
 - Security alert prioritization
 - Automated investigation summaries
