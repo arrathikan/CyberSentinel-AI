@@ -46,7 +46,8 @@ development services to loopback and restrict access at the gateway.
 | Page | Integration |
 | --- | --- |
 | Dashboard | Prediction, alert, incident and health APIs. Totals use server-side counts. Active alerts are open or investigating. The activity chart covers the latest 100 predictions. |
-| Predictions | Model schema, prediction submission and prediction history. All current 78 XGBoost inputs are supported. Blank fields use training medians. JSON entries must match the deployed schema. CSV files must use exact feature column names and order, exclude labels and contain 1–20 rows up to 256 KB. Records are submitted in sequence. Successful rows remain persisted if a later row fails. |
+| Predictions | Model schema, single-record prediction submission and history. All 78 XGBoost inputs are supported in the form and JSON entry. |
+| Network Traffic Analysis | Authorized multipart CSV batch upload, history, result filtering, and export. See the [CSV batch guide](csv-batch-prediction.md). |
 | Security Alerts | Filter and paginate the queue, look up an ID, inspect its prediction and status history, and follow incident links. Status editing awaits authorized analyst access. |
 | Incidents | Filter and paginate incidents, inspect observed times and associated alert counts, and read correlation reasons. Host values and pseudonymous keys are excluded from the API. |
 | Investigation Center | Select an incident and inspect its original alerts in observation order. Persisted evidence, investigation timelines and analyst notes are unavailable. |

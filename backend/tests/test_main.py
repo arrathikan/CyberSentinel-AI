@@ -79,3 +79,14 @@ def test_inference_accepts_large_finite_integer():
     values[predictor.features[0]] = 10**400
     with pytest.raises(ValueError, match="must be finite"):
         predictor.predict(values)
+
+
+def test_batch_and_single_match_on_deployed_model():
+    predictor = CyberattackPredictor()
+    assert len(predictor.features) == 78
+    rows = [
+        dict.fromkeys(predictor.features, None),
+        dict.fromkeys(predictor.features, 0.0),
+        dict(predictor.medians),
+    ]
+    assert predictor.predict_many(rows) == [predictor.predict(row) for row in rows]

@@ -303,3 +303,33 @@ class Investigation(Base):
     events: Mapped[list] = mapped_column(JSON)
     report: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     failure: Mapped[str | None] = mapped_column(Text)
+
+
+class PredictionBatch(Base):
+    __tablename__ = "prediction_batches"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    request_key: Mapped[str] = mapped_column(String(36), unique=True)
+    digest: Mapped[str] = mapped_column(String(64))
+    original_filename: Mapped[str] = mapped_column(String(120))
+    model_name: Mapped[str] = mapped_column(String(100))
+    model_version: Mapped[str | None] = mapped_column(Text)
+    threshold: Mapped[float] = mapped_column(Float)
+    total_rows: Mapped[int] = mapped_column(Integer)
+    processed_rows: Mapped[int] = mapped_column(Integer)
+    attack_count: Mapped[int] = mapped_column(Integer)
+    failed_rows: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(24))
+    duration_ms: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class BatchPredictionRow(Base):
+    __tablename__ = "batch_prediction_rows"
+
+    batch_id: Mapped[int] = mapped_column(
+        ForeignKey("prediction_batches.id", ondelete="CASCADE"), primary_key=True,
+    )
+    row_number: Mapped[int] = mapped_column(primary_key=True)
+    prediction_id: Mapped[int] = mapped_column(ForeignKey("predictions.id"), unique=True)

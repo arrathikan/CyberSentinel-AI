@@ -879,6 +879,14 @@ AI-generated reports are decision-support artifacts and should not automatically
 
 ---
 
+## CSV Batch Prediction
+
+Upload prepared network-flow CSV data in Network Traffic Analysis. The
+dashboard displays persisted results, generated alerts, and an export.
+See the [CSV setup and API guide](docs/csv-batch-prediction.md).
+
+---
+
 ## LangGraph Investigation
 
 Run a bounded, source-referenced security investigation from the dashboard

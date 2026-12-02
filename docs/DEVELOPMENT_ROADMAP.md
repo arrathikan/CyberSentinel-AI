@@ -127,3 +127,10 @@ local MCP, persists progress and reports in PostgreSQL, and exposes protected
 controls in the Investigation Center. Optional LLM reasoning, external incident
 timelines, and human-approved response simulation remain planned. See the
 [investigation guide](langgraph-investigation.md).
+
+## CSV Batch Prediction (implemented)
+
+The selected model processes prepared CSV flows through one bounded upload.
+The API persists complete batches and the dashboard provides result filtering
+and safe export. Packet extraction and real-time network collection remain
+planned. See the [CSV guide](csv-batch-prediction.md).

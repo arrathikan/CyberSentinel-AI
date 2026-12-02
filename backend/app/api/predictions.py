@@ -12,11 +12,11 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, FiniteFloat
 
 
-from backend.app.api.correlation import FlowMetadata, correlate_alert
+from backend.app.api.correlation import FlowMetadata
 from backend.app.api.drift import capture_sample
 from backend.app.ml.drift import model_identity
 from backend.app.api.records import Database
-from backend.app.database.models import Prediction, SecurityAlert
+from backend.app.services.prediction_service import persist_predictions
 
 
 router = APIRouter(prefix="/api/v1", tags=["Predictions"])
@@ -72,27 +72,10 @@ def predict(
         ) from exc
 
     with db.begin():
-        record = Prediction(
-            model_name=result["model"],
-            model_version=predictor.model_version,
-            prediction=result["prediction"],
-            attack_score=result["attack_score"],
-            threshold=result["threshold"],
-        )
-        db.add(record)
-        alert = None
-        if record.prediction == 1:
-            alert = SecurityAlert(
-                prediction=record,
-                severity=request.app.state.severity_policy.classify(record.attack_score),
-            )
-            db.add(alert)
-        db.flush()
-        if alert is not None:
-            correlate_alert(db, alert, payload.metadata, request.app.state.correlation_policy)
-        response = PredictionResponse(
-            **result, prediction_id=record.id, alert_id=alert.id if alert else None,
-        )
+        response = PredictionResponse(**persist_predictions(
+            db, predictor.model_version, [result], [payload.metadata],
+            request.app.state.severity_policy, request.app.state.correlation_policy,
+        )[0])
 
     drift_policy = request.app.state.drift_policy
     if drift_policy.collect:

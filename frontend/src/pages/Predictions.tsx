@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Crosshair, Upload } from "lucide-react";
+import { Crosshair } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
   api,
@@ -24,16 +24,10 @@ import {
   date,
   score,
 } from "../components";
-import {
-  maxFileSize,
-  maxRows,
-  parseCsv,
-  parseJson,
-  parseNumber,
-} from "../prediction-input";
+import { parseJson, parseNumber } from "../prediction-input";
 
 const size = 20;
-const modes = ["Form", "JSON", "CSV"] as const;
+const modes = ["Form", "JSON"] as const;
 type Mode = (typeof modes)[number];
 
 export function Predictions() {
@@ -42,7 +36,6 @@ export function Predictions() {
   const [offset, setOffset] = useState(0);
   const [values, setValues] = useState<Record<string, string>>({});
   const [json, setJson] = useState("");
-  const [file, setFile] = useState<File>();
   const [error, setError] = useState("");
   const [results, setResults] = useState<PredictionResult[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -67,36 +60,24 @@ export function Predictions() {
     setSubmitting(true);
     setError("");
     setResults([]);
-    let sent = 0;
     try {
-      let rows: Features[];
-      if (mode === "Form")
-        rows = [
-          Object.fromEntries(
-            names.map((name) => [name, parseNumber(values[name] ?? "", name)]),
-          ),
-        ];
-      else if (mode === "JSON") rows = [parseJson(json, names)];
-      else {
-        if (!file) throw new Error("Choose a CSV file first.");
-        if (file.size > maxFileSize)
-          throw new Error("CSV files must be at most 256 KB.");
-        rows = parseCsv(await file.text(), names);
-      }
-      for (const row of rows) {
-        const result = await mutation.mutateAsync(row);
-        sent++;
-        setResults((previous) => [...previous, result]);
-      }
+      const features =
+        mode === "Form"
+          ? Object.fromEntries(
+              names.map((name) => [
+                name,
+                parseNumber(values[name] ?? "", name),
+              ]),
+            )
+          : parseJson(json, names);
+      setResults([await mutation.mutateAsync(features)]);
+      void client.invalidateQueries();
     } catch (failure) {
-      const message =
-        failure instanceof Error ? failure.message : "Prediction failed.";
       setError(
-        sent ? `Completed ${sent} rows before stopping. ${message}` : message,
+        failure instanceof Error ? failure.message : "Prediction failed.",
       );
       requestAnimationFrame(() => errorSummary.current?.focus());
     } finally {
-      if (sent) void client.invalidateQueries();
       setSubmitting(false);
       inFlight.current = false;
     }
@@ -107,6 +88,11 @@ export function Predictions() {
       <Heading
         title="Predictions"
         description="Submit prepared network-flow features to the deployed model."
+        actions={
+          <Link to="/traffic-analysis" className="secondary">
+            Analyze a CSV
+          </Link>
+        }
       />
       <Panel
         title="Run a prediction"
@@ -185,27 +171,6 @@ export function Predictions() {
                   field.
                 </small>
               </label>
-            )}
-            {mode === "CSV" && (
-              <div className="upload">
-                <Upload aria-hidden="true" size={24} />
-                <label>
-                  Network-flow CSV
-                  <input
-                    type="file"
-                    name="csv"
-                    accept=".csv,text/csv"
-                    onChange={(event) => {
-                      setFile(event.target.files?.[0]);
-                      setError("");
-                    }}
-                  />
-                  <small>
-                    Up to {maxRows} rows and 256 KB. Columns must match the
-                    model schema in order. Rows are submitted sequentially.
-                  </small>
-                </label>
-              </div>
             )}
             {error && (
               <p

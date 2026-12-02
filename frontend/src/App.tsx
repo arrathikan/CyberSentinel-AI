@@ -10,6 +10,7 @@ import {
   Menu,
   Network,
   Settings2,
+  FileUp,
   Shield,
   ShieldAlert,
   Workflow,
@@ -26,12 +27,21 @@ const Overview = lazy(async () => ({
   default: (await import("./pages/Overview")).Overview,
 }));
 
+const TrafficAnalysis = lazy(async () => ({
+  default: (await import("./pages/TrafficAnalysis")).TrafficAnalysis,
+}));
+
 const navigation = [
   {
     label: "Operations",
     items: [
       { to: "/", name: "Dashboard", icon: LayoutDashboard },
       { to: "/predictions", name: "Predictions", icon: Crosshair },
+      {
+        to: "/traffic-analysis",
+        name: "Network Traffic Analysis",
+        icon: FileUp,
+      },
       { to: "/alerts", name: "Security Alerts", icon: ShieldAlert },
       { to: "/incidents", name: "Incidents", icon: Network },
       { to: "/investigation", name: "Investigation Center", icon: Workflow },
@@ -148,6 +158,21 @@ export function App() {
               }
             />
             <Route path="/predictions" element={<Predictions />} />
+            <Route
+              path="/traffic-analysis"
+              element={
+                <Suspense
+                  fallback={
+                    <State
+                      kind="loading"
+                      message="Loading network traffic analysis…"
+                    />
+                  }
+                >
+                  <TrafficAnalysis />
+                </Suspense>
+              }
+            />
             <Route path="/alerts" element={<Alerts />} />
             <Route path="/alerts/:id" element={<Alerts />} />
             <Route path="/incidents" element={<Incidents />} />

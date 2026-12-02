@@ -146,33 +146,33 @@ def capture_sample(
     values: dict,
     source: str,
 ):
-    """A fixed-slot buffer limits writes to one row per prediction and 4096 total rows."""
+    capture_samples(db, identity, [(prediction_id, values)], source)
+
+
+def capture_samples(db: Session, identity: ModelIdentity, samples: list, source: str):
+    """Best-effort capture in a single bounded upsert after predictions commit."""
+    now = datetime.now(timezone.utc)
+    key = model_key(identity)
+    slots = {}
+    for prediction_id, values in sorted(samples, key=lambda sample: sample[0]):
+        slot = prediction_id % SAMPLE_CAPACITY
+        slots[slot] = dict(
+            slot=slot, prediction_id=prediction_id, source=source, model_key=key,
+            captured_at=now, values=[values[name] for name in identity.features],
+        )
+    if not slots:
+        return
     try:
         with db.begin():
-            stmt = upsert_for(db)(DriftSample).values(
-                slot=prediction_id % SAMPLE_CAPACITY,
-                prediction_id=prediction_id,
-                source=source,
-                model_key=model_key(identity),
-                captured_at=datetime.now(timezone.utc),
-                values=[values[name] for name in identity.features],
-            )
-            db.execute(
-                stmt.on_conflict_do_update(
-                    index_elements=[DriftSample.slot],
-                    set_={
-                        name: stmt.excluded[name]
-                        for name in (
-                            "prediction_id",
-                            "model_key",
-                            "captured_at",
-                            "values",
-                            "source",
-                        )
-                    },
-                    where=DriftSample.prediction_id < stmt.excluded.prediction_id,
-                )
-            )
+            stmt = upsert_for(db)(DriftSample).values([slots[slot] for slot in sorted(slots)])
+            db.execute(stmt.on_conflict_do_update(
+                index_elements=[DriftSample.slot],
+                set_={
+                    name: stmt.excluded[name]
+                    for name in ("prediction_id", "model_key", "captured_at", "values", "source")
+                },
+                where=DriftSample.prediction_id < stmt.excluded.prediction_id,
+            ))
     except SQLAlchemyError as exc:
         logger.warning("Drift sample capture failed (%s)", type(exc).__name__)
 

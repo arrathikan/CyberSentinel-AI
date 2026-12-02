@@ -14,6 +14,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
+from backend.app.api.batches import BatchLimits, router as batches_router
 from backend.app.api.correlation import CorrelationPolicy
 from backend.app.api.drift import DriftPolicy, router as drift_router
 from backend.app.api.incidents import router as incidents_router
@@ -28,6 +29,7 @@ from backend.app.ml.inference import CyberattackPredictor
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    app.state.batch_limits = BatchLimits.from_environment()
     app.state.correlation_policy = CorrelationPolicy.from_environment()
     app.state.drift_policy = DriftPolicy.from_environment()
     app.state.severity_policy = SeverityPolicy.from_environment()
@@ -48,6 +50,7 @@ app = FastAPI(
 )
 
 app.include_router(router)
+app.include_router(batches_router)
 app.include_router(records_router)
 app.include_router(incidents_router)
 app.include_router(drift_router)
