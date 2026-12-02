@@ -31,6 +31,9 @@ def client_and_engine(tmp_path, monkeypatch):
 
     class Predictor:
         model_version = "2026.1"
+        model_name = "XGBoost"
+        artifact_sha256 = "synthetic-artifact-for-tests"
+        features = ["score"]
 
         def predict(self, values):
             score = values["score"]

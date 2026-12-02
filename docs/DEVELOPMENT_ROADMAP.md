@@ -46,20 +46,14 @@ datasets or generated production artifacts.
 - **Done when.** An analyst can reconstruct a fixture incident chronologically
   and trace each conclusion back to its evidence.
 
-## 3. Network Behavior Drift Monitor
+## 3. Network Behavior Drift Monitor (backend implemented)
 
-- **Architecture.** Version training reference distributions alongside the
-  model. Compare aggregated observation windows using PSI or KS statistics.
-  Store monitoring history and significant-change alerts in PostgreSQL.
-- **Dependencies.** Training summaries, an approved feature collection path,
-  sufficient samples per window, scheduled evaluation, and severity policy.
-- **Implementation.** Define bins, windows, minimum sample sizes, and
-  thresholds. Record sample counts and missingness. Expose drift history via
-  an API and dashboard. Deduplicate alerts by feature, model and window.
-- **Tests.** Compare stable, shifted, sparse and missing-data samples. Verify
-  deterministic replay and alert deduplication.
-- **Done when.** The monitor reproducibly surfaces controlled shifts, charts
-  history, and explicitly reports insufficient samples.
+The backend provides a versioned training reference, bounded capture,
+PSI and KS comparisons, persisted reports, warning details, and read APIs.
+The development-only analysis endpoint supports manual evaluation.
+See the [monitoring guide](drift-monitoring.md) for setup, verified examples,
+and decision thresholds. Scheduled execution and a visual history dashboard
+remain planned.
 
 ## 4. Human-Approved Response Simulator
 

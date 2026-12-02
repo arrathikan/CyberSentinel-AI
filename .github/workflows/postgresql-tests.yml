@@ -3,7 +3,7 @@ name: PostgreSQL backend tests
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, feature/network-drift-monitoring]
 
 permissions:
   contents: read
@@ -34,10 +34,10 @@ jobs:
           python-version: '3.13'
       - name: Install backend test dependencies
         run: |
-          python -m pip install fastapi==0.115.0 'starlette>=0.37.2,<0.39.0' 'pydantic>=2,<3' httpx pytest 'sqlalchemy>=2,<3' 'psycopg[binary]>=3.1,<4' 'alembic>=1.13,<2' python-dotenv joblib numpy pandas
+          python -m pip install fastapi==0.115.0 'starlette>=0.37.2,<0.39.0' 'pydantic>=2,<3' httpx pytest 'sqlalchemy>=2,<3' 'psycopg[binary]>=3.1,<4' 'alembic>=1.13,<2' python-dotenv joblib numpy pandas scipy
       - name: Apply and verify migrations
         run: |
           python -m alembic upgrade head
           python -m alembic check
       - name: Run PostgreSQL integration tests with synthetic predictions
-        run: python -m pytest -q backend/tests/test_incidents.py backend/tests/test_prediction_alerts.py
+        run: python -m pytest -q backend/tests/test_incidents.py backend/tests/test_prediction_alerts.py backend/tests/test_drift.py

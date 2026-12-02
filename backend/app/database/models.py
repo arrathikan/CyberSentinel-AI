@@ -16,6 +16,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    JSON,
     String,
     Text,
     UniqueConstraint,
@@ -229,3 +230,49 @@ class IncidentAlert(Base):
     correlation_reason: Mapped[str] = mapped_column(String(250))
     observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class DriftSample(Base):
+    __tablename__ = "drift_samples"
+
+    slot: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    prediction_id: Mapped[int] = mapped_column(Integer)
+    model_key: Mapped[str] = mapped_column(String(64))
+    captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    values: Mapped[list] = mapped_column(JSON)
+    source: Mapped[str] = mapped_column(String(24))
+
+
+class DriftReference(Base):
+    __tablename__ = "drift_references"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    model_key: Mapped[str] = mapped_column(String(64), index=True)
+    metadata_json: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class DriftReport(Base):
+    __tablename__ = "drift_reports"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    reference_id: Mapped[str] = mapped_column(ForeignKey("drift_references.id"), index=True)
+    window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    window_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    sample_count: Mapped[int] = mapped_column(Integer)
+    source: Mapped[str] = mapped_column(String(24))
+    status: Mapped[str] = mapped_column(String(24))
+    drifted_feature_count: Mapped[int] = mapped_column(Integer)
+    policy: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class DriftFeatureResult(Base):
+    __tablename__ = "drift_feature_results"
+
+    report_id: Mapped[int] = mapped_column(
+        ForeignKey("drift_reports.id", ondelete="CASCADE"), primary_key=True,
+    )
+    position: Mapped[int] = mapped_column(primary_key=True)
+    status: Mapped[str] = mapped_column(String(24))
+    metrics: Mapped[dict] = mapped_column(JSON)

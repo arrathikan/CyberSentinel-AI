@@ -6,6 +6,7 @@ Load the selected model and predict network traffic.
 Only locally trained, trusted model artifacts are loaded.
 """
 
+import hashlib
 import json
 from math import isfinite
 from pathlib import Path
@@ -43,7 +44,10 @@ class CyberattackPredictor:
         model_path = ROOT / relative_path
 
         # Joblib files must come from a trusted source.
-        artifact = joblib.load(model_path)
+        with model_path.open("rb") as stream:
+            self.artifact_sha256 = hashlib.file_digest(stream, "sha256").hexdigest()
+            stream.seek(0)
+            artifact = joblib.load(stream)
 
         self.model = artifact["model"]
         self.model_name = selection["selected_model"]

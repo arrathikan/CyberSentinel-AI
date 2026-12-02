@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.app.api.correlation import CorrelationPolicy
+from backend.app.api.drift import DriftPolicy, router as drift_router
 from backend.app.api.incidents import router as incidents_router
 from backend.app.api.predictions import router
 from backend.app.api.records import router as records_router
@@ -27,6 +28,7 @@ from backend.app.ml.inference import CyberattackPredictor
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.correlation_policy = CorrelationPolicy.from_environment()
+    app.state.drift_policy = DriftPolicy.from_environment()
     app.state.severity_policy = SeverityPolicy.from_environment()
     # Load the model once at application startup.
     app.state.predictor = CyberattackPredictor()
@@ -47,6 +49,7 @@ app = FastAPI(
 app.include_router(router)
 app.include_router(records_router)
 app.include_router(incidents_router)
+app.include_router(drift_router)
 
 
 @app.exception_handler(RequestValidationError)

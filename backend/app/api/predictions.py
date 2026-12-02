@@ -13,6 +13,8 @@ from pydantic import BaseModel, Field, FiniteFloat
 
 
 from backend.app.api.correlation import FlowMetadata, correlate_alert
+from backend.app.api.drift import capture_sample
+from backend.app.ml.drift import model_identity
 from backend.app.api.records import Database
 from backend.app.database.models import Prediction, SecurityAlert
 
@@ -88,6 +90,14 @@ def predict(
         db.flush()
         if alert is not None:
             correlate_alert(db, alert, payload.metadata, request.app.state.correlation_policy)
-        return PredictionResponse(
+        response = PredictionResponse(
             **result, prediction_id=record.id, alert_id=alert.id if alert else None,
         )
+
+    drift_policy = request.app.state.drift_policy
+    if drift_policy.collect:
+        capture_sample(
+            db, response.prediction_id, model_identity(predictor), payload.features,
+            drift_policy.source,
+        )
+    return response
