@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Path
 from pydantic import AfterValidator, BaseModel, ConfigDict
 from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
 from backend.app.api.correlation import utc
 from backend.app.api.records import (
@@ -50,7 +51,18 @@ def incidents(
     status: Status | None = None,
     severity: Severity | None = None,
 ) -> Page[IncidentRecord]:
+    return query_incidents(db, limit, offset, status, severity)
+
+
+def query_incidents(
+    db: Session, limit: int, offset: int, status: Status | None, severity: Severity | None,
+    *, start: datetime | None = None, end: datetime | None = None,
+) -> Page[IncidentRecord]:
     filters = []
+    if start is not None:
+        filters.append(Incident.last_seen_at >= start)
+    if end is not None:
+        filters.append(Incident.last_seen_at < end)
     if status is not None:
         filters.append(Incident.status == status.value)
     if severity is not None:

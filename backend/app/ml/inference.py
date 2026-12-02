@@ -8,6 +8,7 @@ Only locally trained, trusted model artifacts are loaded.
 
 import hashlib
 import json
+import logging
 from math import isfinite
 from pathlib import Path
 
@@ -77,8 +78,7 @@ class CyberattackPredictor:
             if self.model.n_features_in_ != len(self.features):
                 raise ValueError("Model feature count mismatch")
 
-        print(f"Loaded model: {self.model_name}")
-        print(f"Features: {len(self.features)}")
+        logging.getLogger(__name__).info("Loaded %s (%d features)", self.model_name, len(self.features))
 
     def predict(self, values: dict):
         """

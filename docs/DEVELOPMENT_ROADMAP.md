@@ -105,3 +105,11 @@ metadata requirements, and evaluation methodology.
   rejection of unsupported technique claims.
 - **Done when.** Every tested or partial claim traces to reproducible evidence
   and uncovered areas are visible alongside the telemetry needed to assess them.
+
+## Local MCP Security Tools (implemented)
+
+The stdio server and client read persisted incidents, alerts, predictions, and
+drift reports through an explicitly configured reader role. See the
+[MCP setup guide](mcp-security-tools.md). Live security logs, investigation
+evidence, stored explanations, external threat intelligence, and LangGraph
+agent orchestration remain planned.
