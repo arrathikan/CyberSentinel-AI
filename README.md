@@ -856,30 +856,6 @@ End-to-end tests will validate the flow from network data ingestion to predictio
 
 ---
 
-## 🗺️ Development Roadmap
-
-| Phase | Development Milestone | Status |
-|---|---|---|
-| 01 | Development environment setup | ✅ Completed |
-| 02 | Project structure and Git configuration | ✅ Completed |
-| 03 | CSE-CIC-IDS2018 dataset exploration | 🔄 In Progress |
-| 04 | Machine learning model training | ⏳ Planned |
-| 05 | FastAPI prediction service | ✅ Completed |
-| 06 | PostgreSQL prediction persistence and alert management (Steps 9B–9C) | ✅ Completed |
-| 07 | Custom MCP server implementation | ⏳ Planned |
-| 08 | LangGraph investigation workflows | ⏳ Planned |
-| 09 | RAG and threat intelligence integration | ⏳ Planned |
-| 10 | React security dashboard | ⏳ Planned |
-| 11 | Testing, security, and deployment | ⏳ Planned |
-
-Optional [incident correlation](docs/incident-correlation.md) groups related
-alerts using validated flow metadata and exposes read-only incident APIs.
-
-See the [development roadmap](docs/DEVELOPMENT_ROADMAP.md) for the six planned
-features, their dependencies, and acceptance criteria.
-
----
-
 ## 🔐 Security Considerations
 
 CyberAgent AI is developed for defensive security research, education, and authorized security analysis.
