@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
-import { parseCsv, parseJson, parseNumber } from "./prediction-input";
+import { parseJson, parseNumber } from "./prediction-input";
 
 const stamp = "2026-12-02T12:00:00Z";
 const incident = {
@@ -153,16 +153,6 @@ describe("prediction validation", () => {
     });
     expect(() => parseNumber("Infinity", "a")).toThrow("finite number");
   });
-  it("checks CSV order, width, size and values", () => {
-    expect(parseCsv('"a",b\r\n1e2,\r\n', ["a", "b"])).toEqual([
-      { a: 100, b: null },
-    ]);
-    expect(() => parseCsv("b,a\n1,2", ["a", "b"])).toThrow("order");
-    expect(() => parseCsv("a,b\n1", ["a", "b"])).toThrow("columns");
-    expect(() => parseCsv("a,b\n" + "1,2\n".repeat(21), ["a", "b"])).toThrow(
-      "20",
-    );
-  });
 });
 
 it("loads exact server totals and navigates through the sidebar", async () => {
@@ -227,4 +217,55 @@ it("renders the persisted drift report and feature metrics", async () => {
   expect(await screen.findByText("Fixture change")).toBeInTheDocument();
   expect(await screen.findByText("Destination Port")).toBeInTheDocument();
   expect(screen.getByText("18.0000")).toBeInTheDocument();
+});
+
+function openBatchAccess() {
+  return screen
+    .findByRole("button", { name: "Connect to batch analysis" })
+    .then((button) => {
+      fireEvent.change(screen.getByLabelText("Batch operator token"), {
+        target: { value: "b".repeat(64) },
+      });
+      fireEvent.click(button);
+    });
+}
+
+it("rejects non-CSV selections before sending the upload", async () => {
+  const fetch = mount("/traffic-analysis");
+  await openBatchAccess();
+  fireEvent.change(screen.getByLabelText("Network-flow CSV"), {
+    target: { files: [new File(["fixture"], "fixture.pcap")] },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Analyze CSV" }));
+  expect(await screen.findByText("Choose a .csv file.")).toBeInTheDocument();
+  expect(
+    fetch.mock.calls.some(([path]) => path === "/api/v1/predict/batch"),
+  ).toBe(false);
+});
+
+it("submits one multipart batch and displays server validation feedback", async () => {
+  const fetch = mount("/traffic-analysis", (input) =>
+    String(input) === "/api/v1/predict/batch"
+      ? reply(
+          {
+            detail:
+              "Data row 2, Flow Duration: expected a finite number or blank.",
+          },
+          422,
+        )
+      : String(input).startsWith("/api/v1/predict/batches")
+        ? reply(page([]))
+        : fixtures(input),
+  );
+  await openBatchAccess();
+  fireEvent.change(screen.getByLabelText("Network-flow CSV"), {
+    target: { files: [new File(["Flow Duration\ninvalid"], "fixture.csv")] },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Analyze CSV" }));
+  expect(
+    await screen.findByText(/Data row 2, Flow Duration/),
+  ).toBeInTheDocument();
+  expect(
+    fetch.mock.calls.filter(([path]) => path === "/api/v1/predict/batch"),
+  ).toHaveLength(1);
 });

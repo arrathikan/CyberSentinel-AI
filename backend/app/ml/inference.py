@@ -80,7 +80,7 @@ class CyberattackPredictor:
 
         logging.getLogger(__name__).info("Loaded %s (%d features)", self.model_name, len(self.features))
 
-    def predict(self, values: dict):
+    def _prepare(self, values: dict):
         """
         Predict one pre-extracted network flow.
 
@@ -134,24 +134,25 @@ class CyberattackPredictor:
 
             cleaned[feature] = numeric_value
 
-        # Preserve exact training feature order.
-        X = pd.DataFrame(
-            [cleaned],
-            columns=self.features
-        )
+        return cleaned
 
-        score = float(
-            self.model.predict_proba(X)[0, 1]
-        )
+    def predict(self, values: dict):
+        return self.predict_many([values])[0]
 
-        prediction = int(score >= self.threshold)
-
-        return {
-            "model": self.model_name,
-            "prediction": prediction,
-            "label": (
-                "Attack" if prediction else "Benign"
-            ),
-            "attack_score": round(score, 6),
-            "threshold": self.threshold,
-        }
+    def predict_many(self, rows: list[dict]):
+        if not rows:
+            return []
+        frame = pd.DataFrame([self._prepare(values) for values in rows], columns=self.features)
+        scores = self.model.predict_proba(frame)[:, 1]
+        results = []
+        for value in scores:
+            score = float(value)
+            prediction = int(score >= self.threshold)
+            results.append({
+                "model": self.model_name,
+                "prediction": prediction,
+                "label": "Attack" if prediction else "Benign",
+                "attack_score": round(score, 6),
+                "threshold": self.threshold,
+            })
+        return results

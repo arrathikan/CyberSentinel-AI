@@ -1,8 +1,6 @@
-import Papa from "papaparse";
 import type { Features } from "./api";
 
 export const maxFileSize = 256 * 1024;
-export const maxRows = 20;
 const numeric = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
 
 export function parseNumber(value: string, feature: string) {
@@ -51,35 +49,4 @@ export function parseJson(value: string, names: string[]): Features {
       return [name, value];
     }),
   );
-}
-
-export function parseCsv(text: string, names: string[]): Features[] {
-  const { data, errors } = Papa.parse<string[]>(text, {
-    delimiter: ",",
-    skipEmptyLines: "greedy",
-  });
-  if (errors.length)
-    throw new Error("The CSV contains invalid quoting or malformed rows.");
-  const [header, ...rows] = data;
-  if (
-    !header ||
-    header.length !== names.length ||
-    names.some((name, i) => name !== header[i])
-  ) {
-    throw new Error(
-      "CSV headers must exactly match the model feature names and order.",
-    );
-  }
-  if (rows.length < 1 || rows.length > maxRows)
-    throw new Error(`Upload between 1 and ${maxRows} data rows.`);
-  return rows.map((row, index) => {
-    if (row.length !== names.length)
-      throw new Error(`CSV row ${index + 2} has the wrong number of columns.`);
-    return Object.fromEntries(
-      names.map((name, i) => [
-        name,
-        parseNumber(row[i], `Row ${index + 2}, ${name}`),
-      ]),
-    );
-  });
 }

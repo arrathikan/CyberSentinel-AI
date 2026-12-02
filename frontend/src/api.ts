@@ -111,6 +111,7 @@ export async function request<T>(
   path: string,
   init: RequestInit = {},
   timeoutMs = 10_000,
+  format: "json" | "csv" = "json",
 ): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
@@ -124,7 +125,7 @@ export async function request<T>(
       headers: { Accept: "application/json", ...init.headers },
     });
     if (!response.ok) {
-      const message =
+      let message =
         (
           {
             401: "Sign in to access this operation.",
@@ -135,9 +136,26 @@ export async function request<T>(
             503: "The API or its database is unavailable.",
           } as Record<number, string>
         )[response.status] ?? "The API could not complete this request.";
+      if (
+        path === "/api/v1/predict/batch" &&
+        [400, 408, 413, 415, 422].includes(response.status)
+      ) {
+        const payload = await response.json().catch(() => null);
+        if (typeof payload?.detail === "string" && payload.detail.length <= 300)
+          message = payload.detail;
+      }
       throw new ApiError(response.status, message);
     }
-    if (!response.headers.get("content-type")?.includes("application/json")) {
+    if (
+      format === "csv" &&
+      response.headers.get("content-type")?.startsWith("text/csv")
+    ) {
+      return (await response.blob()) as T;
+    }
+    if (
+      format === "csv" ||
+      !response.headers.get("content-type")?.includes("application/json")
+    ) {
       throw new ApiError(502, "The server did not return API data.");
     }
     return (await response.json()) as T;
