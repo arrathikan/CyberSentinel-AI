@@ -3,7 +3,7 @@ name: PostgreSQL backend tests
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, feature/network-drift-monitoring]
 
 permissions:
   contents: read
