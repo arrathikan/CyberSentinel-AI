@@ -30,7 +30,7 @@ from python_multipart.multipart import parse_options_header
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 from starlette.datastructures import UploadFile
-from starlette.exceptions import HTTPException as StarletteError
+from starlette.formparsers import MultiPartException, MultiPartParser
 from starlette.requests import ClientDisconnect
 
 from backend.app.api.drift import capture_samples
@@ -137,6 +137,12 @@ async def read_upload(request: Request, max_bytes: int) -> tuple[str, bytes]:
 
     # Bound the entire envelope before Starlette can spool any uploaded file.
     envelope_limit = max_bytes + 16_384
+    content_length = request.headers.get("content-length")
+    if content_length is not None:
+        if not re.fullmatch(r"[0-9]{1,10}", content_length):
+            raise HTTPException(400, "Invalid CSV request length.")
+        if int(content_length) > envelope_limit:
+            raise HTTPException(413, "CSV request exceeds the upload limit.")
     body = bytearray()
     try:
         async with asyncio.timeout(15):
@@ -156,26 +162,26 @@ async def read_upload(request: Request, max_bytes: int) -> tuple[str, bytes]:
     ):
         raise HTTPException(400, "Incomplete or invalid multipart CSV upload.")
 
-    async def receive():
-        return {"type": "http.request", "body": bytes(body), "more_body": False}
+    async def bounded_body():
+        yield bytes(body)
 
+    parser = MultiPartParser(request.headers, bounded_body(), max_files=1, max_fields=0)
+    # The envelope is already bounded. Keep the parser's file buffer in memory.
+    parser.max_file_size = envelope_limit
     try:
-        async with Request(request.scope, receive).form(
-            max_files=1, max_fields=0
-        ) as form:
-            upload = form.get("file")
-            if not isinstance(upload, UploadFile):
-                raise HTTPException(422, "Use the multipart file field named file.")
-            filename = (upload.filename or "").replace("\\", "/").rsplit("/", 1)[-1]
-            if not filename.lower().endswith(".csv"):
-                raise HTTPException(415, "Only .csv files are supported.")
-            raw = await upload.read(max_bytes + 1)
-    except MultipartParseError as exc:
+        form = await parser.parse()
+    except (MultiPartException, MultipartParseError) as exc:
         raise HTTPException(400, "Invalid multipart CSV upload.") from exc
-    except StarletteError as exc:
-        if type(exc) is HTTPException:
-            raise
-        raise HTTPException(400, "Invalid multipart CSV upload.") from exc
+    try:
+        upload = form.get("file")
+        if not isinstance(upload, UploadFile):
+            raise HTTPException(422, "Use the multipart file field named file.")
+        filename = (upload.filename or "").replace("\\", "/").rsplit("/", 1)[-1]
+        if not filename.lower().endswith(".csv"):
+            raise HTTPException(415, "Only .csv files are supported.")
+        raw = await upload.read(max_bytes + 1)
+    finally:
+        await form.close()
     if len(raw) > max_bytes:
         raise HTTPException(413, "CSV file exceeds the upload limit.")
     safe_name = re.sub(r"[^a-zA-Z0-9_.-]", "_", filename[:-4]).strip("._-")[:116]
