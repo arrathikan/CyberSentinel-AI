@@ -1,579 +1,382 @@
+# 🛡️ CyberSentinel-AI
 
-# 🛡️ CyberAgent AI
-### Intelligent Cyberattack Detection & Autonomous Security Investigation
+### AI-Powered Network Intrusion Detection & Intelligent Security Investigation Platform
 
-<p align="center">
-  <strong>Machine Learning • Agentic AI • LangGraph • MCP • RAG • Cybersecurity</strong>
-</p>
+**Machine Learning | Explainable AI | FastAPI | PostgreSQL | React | Agentic AI**
 
-<p align="center">
-  An AI-powered cybersecurity platform designed to detect suspicious network activity, automate security investigations, and generate evidence-based incident reports.
-</p>
-
-<p align="center">
-  <img src="https://img.shields.io/badge/Python-3.11-3776AB?style=for-the-badge&logo=python&logoColor=white" />
-  <img src="https://img.shields.io/badge/FastAPI-Backend-009688?style=for-the-badge&logo=fastapi&logoColor=white" />
-  <img src="https://img.shields.io/badge/LangGraph-Agentic_AI-6D28D9?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/XGBoost-Machine_Learning-EC6B23?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/MCP-Tool_Integration-0F766E?style=for-the-badge" />
-</p>
-
-<p align="center">
-  <img src="https://img.shields.io/badge/Status-In_Development-yellow" />
-  <img src="https://img.shields.io/badge/Focus-AI_Cybersecurity-blue" />
-  <img src="https://img.shields.io/badge/License-Not_Selected-lightgrey" />
-</p>
+[![Python](https://img.shields.io/badge/Python-3.11%2B-blue?logo=python)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?logo=fastapi)](https://fastapi.tiangolo.com/)
+[![XGBoost](https://img.shields.io/badge/ML-XGBoost-orange)](https://xgboost.readthedocs.io/)
+[![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL-4169E1?logo=postgresql)](https://www.postgresql.org/)
+[![React](https://img.shields.io/badge/Frontend-React-61DAFB?logo=react)](https://react.dev/)
+[![LangGraph](https://img.shields.io/badge/Agents-LangGraph-purple)](https://www.langchain.com/langgraph)
 
 ---
 
-## 📑 Table of Contents
+## 📌 Overview
 
-- [Overview](#-overview)
-- [Problem Statement](#-problem-statement)
-- [Project Objectives](#-project-objectives)
-- [Key Features](#-key-features)
-- [System Architecture](#-system-architecture)
-- [How It Works](#-how-it-works)
-- [Technology Stack](#-technology-stack)
-- [Project Structure](#-project-structure)
-- [Machine Learning Pipeline](#-machine-learning-pipeline)
-- [Agentic AI Investigation](#-agentic-ai-investigation)
-- [MCP Integration](#-mcp-integration)
-- [Getting Started](#-getting-started)
-- [PostgreSQL Database Integration](#-postgresql-database-integration-step-9b)
-- [Development Roadmap](#-development-roadmap)
-- [Security Considerations](#-security-considerations)
-- [Future Enhancements](#-future-enhancements)
-- [Project Status](#-project-status)
+**CyberSentinel-AI** is an AI-powered cybersecurity platform designed to detect suspicious network activity, support security investigations, and improve the visibility of potential network threats.
+
+The project combines supervised machine learning, explainable AI, backend engineering, and a modular security monitoring architecture.
+
+Its detection engine is built around an **XGBoost classifier trained on network-flow features from the CSE-CIC-IDS2018 dataset**. The model analyzes numerical traffic characteristics to classify network flows as benign or potentially malicious.
+
+Beyond detection, the platform is being developed to support incident correlation, investigation timelines, model drift monitoring, tool-assisted security analysis, and human-supervised response workflows.
+
+The long-term goal is to create an integrated platform that supports the security monitoring lifecycle:
+
+**Traffic Analysis → Threat Detection → Explanation → Alert Management → Investigation → Human Review**
+
+> **Project status:** The core ML model and single-record FastAPI prediction workflow have been developed and tested locally. Database, dashboard, explainability, agentic investigation, and additional traffic-input capabilities are part of the expanding platform and should be verified against the latest repository before being considered complete.
 
 ---
 
-## 🌟 Overview
+## 🎯 Problem Statement
 
-**CyberAgent AI** is an intelligent cybersecurity platform that combines machine learning, large language models, autonomous AI agents, and security tools to support cyberattack detection and incident investigation.
+Modern computer networks generate large volumes of traffic, making it difficult for security teams to identify potentially malicious activity efficiently.
 
-Traditional Intrusion Detection Systems (IDS) mainly focus on identifying suspicious network behavior and generating alerts.
+Traditional rule-based detection systems can be valuable for known attack patterns, but maintaining detection rules and investigating large numbers of alerts can be challenging.
 
-However, security analysts must often investigate these alerts manually, analyze logs, identify possible attack techniques, and prepare incident reports.
+Machine learning offers another approach by learning patterns from historical network-flow data.
 
-CyberAgent AI aims to improve this process by developing an intelligent system that can:
+However, a standalone ML classifier is insufficient for a complete security monitoring workflow. Security analysts also need interpretable predictions, contextual evidence, incident history, and efficient investigation tools.
 
-- Detect suspicious network activity using machine learning.
-- Classify traffic as benign or potentially malicious.
-- Generate structured security alerts.
-- Investigate alerts through AI-powered workflows.
-- Access cybersecurity tools using Model Context Protocol (MCP).
-- Retrieve relevant cybersecurity knowledge using RAG.
-- Generate evidence-based security investigation reports.
-- Present findings through an interactive security dashboard.
-
-> **Project Vision:** Move beyond traditional intrusion detection by developing an intelligent cybersecurity assistant that detects potential threats, investigates suspicious activities, and supports human security analysts in making informed decisions.
-
-**Development note:** This repository is under active development. The capabilities described below represent the target architecture unless explicitly marked as implemented.
+**CyberSentinel-AI aims to address these challenges through an integrated AI-driven security analysis architecture.**
 
 ---
 
-## 🚨 Problem Statement
+## ✨ Key Capabilities
 
-Modern networks generate large volumes of security events, making it difficult for security teams to identify and investigate suspicious activities efficiently.
+### 1. Machine Learning-Based Intrusion Detection
 
-Traditional security monitoring approaches face several challenges:
+- Network-flow classification using XGBoost.
+- Comparison with a Random Forest baseline.
+- Feature-based detection using the CSE-CIC-IDS2018 dataset.
+- Reusable preprocessing and inference services.
+- Model selection and saved model artifacts.
+- FastAPI endpoints for network-flow predictions.
 
-| Challenge | Description |
-|---|---|
-| Alert Overload | Security systems can produce large numbers of alerts requiring investigation. |
-| Manual Investigation | Analysts must examine logs and gather evidence manually. |
-| False Positives | Benign activities may be incorrectly classified as malicious. |
-| Tool Fragmentation | Relevant security information may be distributed across multiple tools. |
-| Investigation Time | Collecting evidence and preparing incident reports can take considerable time. |
-| Limited Explainability | Detection results may not clearly communicate why an event is suspicious. |
+### 2. Explainable AI — SHAP
 
-### Proposed Solution
+Designed to make model predictions more interpretable by identifying which network-flow features contribute to a particular classification.
 
-CyberAgent AI combines machine learning-based detection with structured agentic investigation workflows.
+Planned or repository-dependent capabilities include:
 
-Instead of stopping after detecting a suspicious event, the system is designed to collect relevant evidence, consult security knowledge, and prepare an investigation report for analyst review.
+- Feature contribution analysis.
+- Positive and negative feature effects.
+- Prediction-specific explanations.
+- Visual explanations in the security dashboard.
 
----
+### 3. Security Alert Management
 
-## 🎯 Project Objectives
+The platform architecture supports extending ML predictions into structured security alerts.
 
-The primary objectives are:
+Intended capabilities include:
 
-1. Build a machine learning pipeline for network intrusion detection.
-2. Compare multiple machine learning classification models.
-3. Develop a REST API for security predictions and alert management.
-4. Create structured AI investigation workflows using LangGraph.
-5. Integrate security tools using Model Context Protocol.
-6. Implement Retrieval-Augmented Generation for security knowledge.
-7. Store security alerts, investigation records, and relevant evidence.
-8. Develop an interactive security monitoring dashboard.
-9. Generate explainable security investigation reports.
-10. Support human oversight of security response decisions.
+- Alert generation from suspicious predictions.
+- Alert severity and status tracking.
+- Prediction-to-alert traceability.
+- Alert filtering and investigation workflows.
+- Persistent alert history.
 
----
+### 4. Intelligent Incident Correlation
 
-## ✨ Key Features
+Related alerts can be grouped into incidents when supported by sufficient evidence.
 
-### 🔍 1. Machine Learning-Based Threat Detection
+The intended correlation approach considers:
 
-The planned detection engine uses supervised machine learning to analyze network-flow features and identify potentially malicious activities.
+- Related network indicators.
+- Time proximity.
+- Shared source or destination context.
+- Existing incident relationships.
+- Configurable correlation rules.
 
-**Capabilities:**
+### 5. Investigation Timeline
 
-- Network traffic preprocessing
-- Feature validation and transformation
-- Binary classification: Benign vs Attack
-- Multiple model training and comparison
-- Classification evaluation
-- Risk score generation
-- Security alert creation
+An evidence-based investigation timeline is designed to preserve:
 
-**Planned models:**
+- Relevant security events.
+- Event timestamps.
+- Supporting evidence references.
+- Incident status changes.
+- Investigation findings.
+- Analyst activity and audit history.
 
-- Logistic Regression
-- Random Forest
-- XGBoost
+### 6. Model Drift Monitoring
 
-Model selection will consider detection performance, false-positive rates, inference latency, and generalization.
+The monitoring architecture includes plans for detecting changes in incoming network traffic compared with the model's training reference distribution.
 
-### 🧠 2. Agentic AI Security Investigation
+Potential statistical methods include:
 
-CyberAgent AI plans to use LangGraph to coordinate AI-powered investigation workflows.
+- Population Stability Index (PSI).
+- Kolmogorov–Smirnov (KS) testing.
+- Feature distribution comparisons.
+- Historical drift reports.
 
-The investigation process will involve specialized components responsible for gathering evidence, investigating suspicious events, retrieving threat intelligence, and generating reports.
+Data drift indicates a change in input distributions, not necessarily reduced prediction accuracy or malicious traffic.
 
-**Planned agents:**
+### 7. MCP-Based Security Tools
 
-| Agent | Responsibility |
-|---|---|
-| Alert Triage Agent | Analyze incoming alerts and determine investigation priority. |
-| Investigation Agent | Retrieve security logs and examine suspicious activity. |
-| Threat Intelligence Agent | Gather available threat intelligence and attack technique information. |
-| Reporting Agent | Generate structured incident investigation reports. |
+The Model Context Protocol (MCP) integration is intended to provide structured, permission-controlled access to security information.
 
-### 🔌 3. Model Context Protocol Integration
+Examples include:
 
-Model Context Protocol (MCP) provides a standardized interface for connecting AI applications to external tools and data sources.
+- Retrieving alerts.
+- Reading incident records.
+- Accessing investigation timelines.
+- Querying authorized network log sources.
+- Retrieving model and monitoring metadata.
 
-CyberAgent AI plans to use MCP servers to expose security investigation tools to AI agents.
+### 8. LangGraph Security Investigation
 
-Potential tools include:
+The planned LangGraph workflow coordinates investigation stages such as:
 
-| MCP Tool | Description |
-|---|---|
-| `search_security_logs` | Search security events based on investigation criteria. |
-| `get_ip_history` | Retrieve historical observations associated with an IP address. |
-| `get_alert_details` | Retrieve security alert information. |
-| `lookup_attack_technique` | Access relevant cybersecurity technique information. |
-| `get_threat_intelligence` | Retrieve available intelligence about suspicious indicators. |
-| `create_incident_draft` | Prepare an incident report for analyst review. |
+1. Alert triage.
+2. Evidence collection.
+3. Incident correlation.
+4. Security analysis.
+5. Investigation report generation.
+6. Human review.
 
-### 📚 4. Retrieval-Augmented Generation
+The architecture emphasizes evidence-backed findings, bounded execution, and controlled tool access.
 
-The planned RAG system will retrieve cybersecurity knowledge relevant to an active investigation.
+### 9. Interactive Security Dashboard
 
-Potential knowledge sources include:
+The React dashboard is designed to provide a central interface for:
 
-- MITRE ATT&CK documentation
-- Cybersecurity incident response guidance
-- Attack technique descriptions
-- Security research documents
-- Internal authorized security documentation
-
-Retrieved information will provide additional context for investigation explanations.
-
-RAG knowledge is supporting context and is not automatically considered evidence that a particular attack occurred.
-
-### 📊 5. Security Operations Dashboard
-
-A React-based dashboard is planned to provide a centralized interface for security monitoring.
-
-**Planned dashboard modules:**
-
-- Overview of security alerts
-- Network traffic analysis
-- Threat statistics
-- AI investigation results
-- Incident report management
-- Investigation history
-- Analyst review and approval
+- Security overview.
+- ML predictions.
+- Alert management.
+- Incident tracking.
+- SHAP explanations.
+- Investigation history.
+- Model drift monitoring.
+- Security tool status.
 
 ---
 
 ## 🏗️ System Architecture
 
-CyberAgent AI uses a modular architecture combining machine learning detection, backend services, AI investigation workflows, external security tools, and persistent storage.
+The target architecture separates data ingestion, machine learning, security operations, and investigation orchestration.
 
-```mermaid
-flowchart TD
-    A["Network Traffic Dataset"] --> B["Data Preprocessing"]
-    B --> C["ML Detection Engine"]
-    C --> D["Prediction and Risk Assessment"]
-    D --> E["Security Alert"]
-
-    E --> F["FastAPI Backend"]
-    F --> G["LangGraph Investigation Workflow"]
-
-    G --> H["Alert Triage Agent"]
-    H --> I["Investigation Agent"]
-    I --> J["Threat Intelligence Agent"]
-    J --> K["Incident Reporting Agent"]
-
-    I --> L["MCP Client"]
-    J --> L
-
-    L --> M["Security Logs MCP Server"]
-    L --> N["Threat Intelligence MCP Server"]
-    L --> O["Incident Management MCP Server"]
-
-    J --> P["RAG Knowledge Retrieval"]
-    P --> Q["pgvector Knowledge Index"]
-
-    K --> R["Evidence-Based Incident Report"]
-    R --> S["Analyst Review"]
-
-    F <--> T[("PostgreSQL")]
-    F <--> U["React Dashboard"]
-    R --> F
+```text
+                  NETWORK TRAFFIC INPUT
+                           |
+          +----------------+----------------+
+          |                |                |
+       CSV Upload      Manual Input     External API
+          |                |                |
+          +----------------+----------------+
+                           |
+                   Live Flow Collector
+                     (Future Support)
+                           |
+                           v
+                INPUT VALIDATION LAYER
+                           |
+                           v
+              FEATURE PREPROCESSING
+                           |
+                           v
+                 XGBOOST ML MODEL
+                           |
+                 +---------+---------+
+                 |                   |
+                 v                   v
+           Prediction          SHAP Explanation
+                 |
+                 v
+          POSTGRESQL DATABASE
+                 |
+                 v
+            SECURITY ALERTS
+                 |
+                 v
+          INCIDENT CORRELATION
+                 |
+                 v
+           LANGGRAPH WORKFLOW
+                 |
+                 v
+             MCP TOOLS
+                 |
+          +------+------+------+
+          |             |      |
+       Incident       Logs   Evidence
+        History               Records
+          |             |      |
+          +------+------+------+
+                 |
+                 v
+        INVESTIGATION REPORT
+                 |
+                 v
+          HUMAN REVIEW
+                 |
+                 v
+          REACT DASHBOARD
 ```
 
-### Architecture Components
-
-| Component | Technology | Responsibility |
-|---|---|---|
-| Data Processing | Pandas, NumPy | Data cleaning and feature preparation |
-| Detection Engine | Scikit-learn, XGBoost | Classify network activity |
-| Backend API | FastAPI | Provide prediction and application APIs |
-| AI Orchestration | LangGraph | Coordinate investigation workflows |
-| Security Tools | MCP Python SDK | Standardized access to external tools |
-| Knowledge Retrieval | LangChain, Embeddings | Retrieve relevant cybersecurity documents |
-| Vector Search | PostgreSQL + pgvector | Store and retrieve knowledge embeddings |
-| Database | PostgreSQL | Store alerts and investigation records |
-| Frontend | React, Tailwind CSS | Provide analyst dashboard |
-| Deployment | Docker | Package application services |
-
-All technologies in this table represent the planned stack.
+*The diagram represents the intended integrated architecture. Availability of individual components depends on the current implementation.*
 
 ---
 
-## 🔄 How It Works
+## 🧠 Machine Learning Pipeline
 
-The target workflow consists of nine major stages.
+### Dataset
 
-### Step 1 — Network Traffic Collection
+The detection model is developed using the **CSE-CIC-IDS2018** cybersecurity dataset.
 
-Network-flow data is obtained from an authorized dataset or supported monitoring source.
+The dataset contains network traffic features and associated traffic labels for benign and attack-related activity.
 
-### Step 2 — Data Preprocessing
+Dataset reference:
 
-The system cleans and transforms the data into the feature format required by the detection model.
+[Canadian Institute for Cybersecurity — IDS 2018](https://www.unb.ca/cic/datasets/ids-2018.html)
 
-Typical operations include:
+### Preprocessing
 
-- Handling missing values
-- Removing invalid records
-- Encoding labels
-- Selecting relevant features
-- Applying appropriate feature transformations
+The ML preparation workflow includes:
 
-### Step 3 — Machine Learning Detection
+- Loading network-flow records.
+- Data validation and cleaning.
+- Handling missing or invalid numerical values.
+- Preparing numerical feature columns.
+- Separating features and target labels.
+- Creating training, validation, and test partitions.
+- Maintaining a consistent model input schema.
 
-The trained classification model predicts whether the network-flow record represents benign or potentially malicious activity.
+### Model Training
 
-Example conceptual prediction:
+Two supervised learning approaches were evaluated during development:
 
-```json
-{
-  "prediction": "Attack",
-  "attack_probability": 0.94,
-  "model": "XGBoost"
-}
-```
+| Model | Purpose |
+|---|---|
+| Random Forest | Baseline tree-ensemble classifier |
+| XGBoost | Selected intrusion detection classifier |
 
-This example illustrates a possible future response format and is not a measured project result.
+The selected model is saved as an artifact and loaded by the prediction backend.
 
-### Step 4 — Alert Generation
+### Model Input
 
-Potentially suspicious predictions are converted into structured alerts.
+The trained model expects **78 numerical network-flow features**, according to the established model configuration.
 
-Alerts may include:
+Typical network-flow characteristics include:
 
-- Alert identifier
-- Detection timestamp
-- Classification result
-- Model score
-- Relevant network metadata
-- Reference to original evidence
+- Flow duration.
+- Packet counts.
+- Packet lengths.
+- Forward and backward traffic statistics.
+- Packet inter-arrival timing.
+- TCP-related statistics.
+- Flow activity characteristics.
 
-### Step 5 — Investigation Orchestration
+The exact input columns, units, and ordering must match the saved model's training schema.
 
-LangGraph coordinates the investigation workflow and maintains investigation state.
+### Model Output
 
-### Step 6 — Security Tool Execution
+For each compatible network-flow record, the inference layer produces a classification:
 
-Agents use authorized MCP tools to retrieve security events and additional investigation information.
+- **Benign:** The model classifies the flow as normal traffic.
+- **Attack:** The model classifies the flow as potentially malicious.
 
-### Step 7 — Evidence Analysis
+Where supported, the API also returns an attack score, model information, and decision threshold.
 
-An LLM evaluates the collected information and develops possible explanations.
+A model prediction is not proof of an actual security incident.
 
-The system should distinguish factual observations, external intelligence, and AI-generated hypotheses.
+---
 
-### Step 8 — Incident Reporting
+## 📥 Network Traffic Input Methods
 
-The reporting agent prepares a structured investigation summary.
+CyberSentinel-AI is designed around a flexible input selection interface.
 
-A report may contain:
+| Input Method | Description |
+|---|---|
+| CSV Upload | Upload compatible network-flow records for batch classification |
+| Manual Input | Enter the required numerical model features |
+| API Integration | Submit structured prediction requests from external applications |
+| Live Monitoring | Capture authorized network traffic and convert it into model-compatible flow records |
 
-- Incident overview
-- Relevant network activity
-- Collected evidence
-- Possible attack techniques
-- Confidence and uncertainty
-- Recommended next steps
+### Additional Input Capability: PCAP Analysis
 
-### Step 9 — Human Analyst Review
+PCAP and PCAPNG analysis is included in the development roadmap.
 
-Security analysts review the generated findings.
+Raw packet captures cannot be passed directly to the current XGBoost model.
 
-Potentially disruptive remediation actions require explicit authorization.
+They must first be converted into compatible network-flow features.
+
+A valid extraction pipeline must preserve the feature definitions, units, directionality, and timeout behavior expected by the trained model.
 
 ---
 
 ## 🛠️ Technology Stack
 
-### Machine Learning
+| Layer | Technology | Responsibility |
+|---|---|---|
+| Programming | Python | ML development and backend |
+| Machine Learning | XGBoost, Scikit-learn | Intrusion detection |
+| Data Processing | Pandas, NumPy | Feature preparation |
+| Backend | FastAPI | Prediction and security APIs |
+| Validation | Pydantic | Request and response validation |
+| Database | PostgreSQL | Persistent security records |
+| ORM | SQLAlchemy | Database interaction |
+| Database Driver | Psycopg | PostgreSQL connectivity |
+| Migrations | Alembic | Database schema management |
+| Explainable AI | SHAP | Model interpretability |
+| Agent Orchestration | LangGraph | Multi-step investigation |
+| Tool Integration | MCP | Controlled security tool access |
+| Frontend | React, TypeScript, Vite | Monitoring interface |
+| Visualization | Recharts | Dashboard charts |
+| Infrastructure | Docker | Reproducible local services |
+| Version Control | Git, GitHub | Collaboration and development |
 
-- Python 3.11
-- Scikit-learn
-- XGBoost
-- Pandas
-- NumPy
-
-### Backend Development
-
-- FastAPI
-- Pydantic
-- PostgreSQL
-
-### Agentic AI
-
-- LangGraph
-- Large Language Models
-- MCP Python SDK
-
-### Retrieval-Augmented Generation
-
-- LangChain
-- Sentence Transformers
-- PostgreSQL with pgvector
-
-### Frontend Development
-
-- React
-- Tailwind CSS
-
-### Development and Deployment
-
-- Git and GitHub
-- Visual Studio Code
-- Docker and Docker Compose
-- Pytest
+Some technologies above are part of the target architecture and may not yet be present in the latest checked-in implementation.
 
 ---
 
-## 📂 Project Structure
+## 📁 Project Organization
 
-The following structure represents the planned modular organization of CyberAgent AI.
+The following represents the intended modular organization. Refer to the repository for the exact current file structure.
 
 ```text
-CyberAgent-AI/
+CyberSentinel-AI/
 │
 ├── backend/
 │   ├── app/
-│   │   ├── api/                  # FastAPI endpoints
-│   │   ├── ml/                   # ML inference services
-│   │   ├── agents/               # LangGraph workflows
-│   │   ├── mcp_client/           # MCP client integration
-│   │   ├── rag/                  # Knowledge retrieval
-│   │   ├── database/             # Database integration
-│   │   └── main.py               # Backend entry point
+│   │   ├── api/
+│   │   ├── database/
+│   │   ├── ml/
+│   │   ├── services/
+│   │   ├── agents/
+│   │   └── main.py
 │   │
-│   ├── mcp_servers/              # MCP tool servers
-│   └── tests/                    # Backend tests
+│   └── mcp_servers/
+│
+├── frontend/
+│   ├── src/
+│   │   ├── api/
+│   │   ├── components/
+│   │   ├── pages/
+│   │   └── App.tsx
+│   └── package.json
 │
 ├── ml_training/
-│   ├── scripts/                  # Model training scripts
-│   └── notebooks/                # Experiments
+│   └── scripts/
+│
+├── models/
+│   ├── selected_model.json
+│   └── ...
 │
 ├── data/
-│   ├── raw/                      # Original datasets
-│   └── processed/                # Processed datasets
+│   └── processed/
 │
-├── models/                       # Saved ML models
-├── frontend/                     # React application
-├── docs/                         # Technical documentation
-├── reports/                      # Evaluation reports
+├── reports/
 │
-├── requirements.txt
-├── .env.example
+├── tests/
+│
 ├── .gitignore
-└── README.md
+├── README.md
+└── requirements.txt
 ```
-
-Some directories will be implemented in later phases.
-
-Large datasets, trained model artifacts, sensitive records, and credentials should not be committed directly to Git.
-
----
-
-## 🤖 Machine Learning Pipeline
-
-### Dataset — CSE-CIC-IDS2018
-
-CyberAgent AI plans to use the **CSE-CIC-IDS2018** dataset for the initial intrusion detection experiments.
-
-The dataset contains labeled network traffic associated with benign and malicious network activity.
-
-**Official dataset:**
-
-https://www.unb.ca/cic/datasets/ids-2018.html
-
-### Detection Objective
-
-The initial machine learning task is binary classification.
-
-| Class | Description |
-|---|---|
-| Benign | Network traffic labeled as normal |
-| Attack | Network traffic labeled as malicious |
-
-Multiclass attack classification may be considered in future phases.
-
-### Training Pipeline
-
-```mermaid
-flowchart LR
-    A["Raw CSV Files"] --> B["Data Cleaning"]
-    B --> C["Feature Preparation"]
-    C --> D["Train / Validation / Test Split"]
-    D --> E["Model Training"]
-    E --> F["Evaluation"]
-    F --> G["Model Selection"]
-    G --> H["Saved Model"]
-    H --> I["FastAPI Inference"]
-```
-
-Data preparation that learns statistical parameters must be fitted only on training data to prevent data leakage.
-
-### Model Comparison
-
-Three model types are planned.
-
-**Logistic Regression**
-
-Provides a useful baseline for understanding classification performance.
-
-**Random Forest**
-
-Combines multiple decision trees to capture nonlinear relationships.
-
-**XGBoost**
-
-Uses gradient-boosted decision trees and is a strong candidate for structured network-flow data.
-
-### Model Evaluation
-
-Evaluation will use the following metrics:
-
-| Metric | Purpose |
-|---|---|
-| Accuracy | Overall classification correctness |
-| Precision | Proportion of predicted attacks that are actual attacks |
-| Recall | Proportion of actual attacks successfully detected |
-| F1-Score | Balance between precision and recall |
-| Confusion Matrix | Breakdown of correct and incorrect predictions |
-| ROC-AUC | Class separation across classification thresholds |
-| PR-AUC | Precision-recall performance across thresholds |
-| False-Positive Rate | Proportion of benign events incorrectly flagged |
-| Inference Latency | Time required to generate predictions |
-
-Special attention will be given to class imbalance, data leakage, and evaluation on held-out traffic.
-
-**Model results:** Not yet published. Performance values will be added after training and evaluation.
-
----
-
-## 🧠 Agentic AI Investigation
-
-CyberAgent AI will use LangGraph to develop stateful investigation workflows.
-
-Instead of relying on a single prompt, the system will coordinate a sequence of specialized investigation steps.
-
-### Investigation Workflow
-
-```mermaid
-flowchart TD
-    A["New Security Alert"] --> B["Alert Triage"]
-    B --> C["Evidence Collection"]
-    C --> D["Threat Intelligence Lookup"]
-    D --> E["Knowledge Retrieval"]
-    E --> F["Evidence Analysis"]
-    F --> G["Incident Report Draft"]
-    G --> H["Human Analyst Review"]
-```
-
-### Why LangGraph?
-
-LangGraph supports structured workflows involving:
-
-- Shared investigation state
-- Conditional execution
-- Tool calling
-- Controlled agent coordination
-- Human-in-the-loop workflows
-- Multi-step investigation processes
-
-The goal is to build a traceable investigation system where relevant actions, evidence, and decisions can be inspected.
-
----
-
-## 🔌 MCP Integration
-
-Model Context Protocol helps connect AI applications to tools through a standardized communication interface.
-
-CyberAgent AI plans to implement custom MCP servers for security investigation functionality.
-
-### MCP Architecture
-
-```mermaid
-flowchart LR
-    A["LangGraph Agent"] --> B["MCP Client"]
-    B --> C["Security Logs Server"]
-    B --> D["Threat Intelligence Server"]
-    B --> E["Incident Management Server"]
-
-    C --> F[("Security Events")]
-    D --> G["Authorized Intelligence Sources"]
-    E --> H[("Incident Records")]
-```
-
-### Planned MCP Server Responsibilities
-
-**Security Logs MCP Server**
-
-Provides controlled access to relevant log records and event history.
-
-**Threat Intelligence MCP Server**
-
-Retrieves available information about suspicious indicators and attack techniques.
-
-**Incident Management MCP Server**
-
-Supports retrieval of incidents and preparation of investigation drafts.
-
-MCP standardizes tool access; it does not replace the database, machine learning model, or LangGraph orchestration engine.
 
 ---
 
@@ -581,536 +384,331 @@ MCP standardizes tool access; it does not replace the database, machine learning
 
 ### Prerequisites
 
-Install the following development tools:
-
-- Python 3.11
-- Git
-- Visual Studio Code
-- pip
-- A terminal application
-
-The initial setup targets macOS but can be adapted to other supported operating systems.
+- Python and pip.
+- Git.
+- A Python virtual environment.
+- Saved ML model artifacts.
+- Compatible network-flow input data.
+- Docker Desktop for containerized services.
+- Node.js and npm if the React frontend is available.
 
 ### 1. Clone the Repository
 
-Once the repository has been published, clone it using its actual GitHub URL:
-
 ```bash
-git clone <YOUR_REPOSITORY_URL>
-cd CyberAgent-AI
+git clone https://github.com/arrathikan/CyberSentinel-AI.git
+cd CyberSentinel-AI
 ```
 
-If you are already working in the project folder, skip this step.
+### 2. Create a Virtual Environment
 
-### 2. Create a Python Virtual Environment
-
-```bash
-python3.11 -m venv .venv
-```
-
-### 3. Activate the Environment
-
-For macOS and Linux:
+On macOS or Linux:
 
 ```bash
+python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-For Windows PowerShell:
+### 3. Install Python Dependencies
 
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
-
-### 4. Install Dependencies
-
-If the project includes a populated `requirements.txt`, run:
+If the repository provides `requirements.txt`:
 
 ```bash
 python -m pip install -r requirements.txt
 ```
 
-### 5. Run the Initial Backend Setup Check
+Use the project's actual dependency management configuration if it differs.
 
-For the initial project setup:
+### 4. Configure Environment Variables
+
+Copy the repository's environment example if one exists:
 
 ```bash
-python -m backend.app.main
+cp .env.example .env
 ```
 
-The setup-check output described in the original development plan is:
+Configure the required settings using your local development credentials.
 
-```text
-CyberAgent AI backend is ready!
-Project structure configured successfully.
+Typical database configuration:
+
+```dotenv
+DATABASE_URL=postgresql+psycopg://YOUR_USER:YOUR_PASSWORD@127.0.0.1:5433/YOUR_DATABASE
 ```
 
-This command is a project initialization check, not a FastAPI web server.
+Never commit `.env`, database passwords, API tokens, or other secrets.
 
-API endpoints, model inference, MCP services, and the frontend will be documented with their verified launch commands once implemented.
+### 5. Start the Database
 
----
+If PostgreSQL is defined in your Docker Compose configuration:
 
-## 🗄️ PostgreSQL Database Integration (Step 9B)
-
-CyberSentinel-AI includes a production-grade relational database layer powered by **PostgreSQL 17**, **SQLAlchemy 2.x**, **Psycopg 3**, and **Alembic**.
-
-### Database Schema Overview
-
-```text
-┌─────────────────────────────────┐
-│           predictions           │
-├─────────────────────────────────┤
-│ id (PK, Integer, autoincrement) │
-│ model_name (VARCHAR(100), Index)│
-│ prediction (Integer)            │
-│ attack_score (Float)            │
-│ created_at (TIMESTAMPTZ, Index) │
-└────────────────┬────────────────┘
-                 │ 1
-                 │
-                 │ * (CASCADE DELETE)
-┌────────────────▼────────────────┐
-│         security_alerts         │
-├─────────────────────────────────┤
-│ id (PK, Integer, autoincrement) │
-│ prediction_id (FK -> pred.id)   │
-│ severity (VARCHAR(50), Index)   │
-│ status (VARCHAR(50), default)   │
-│ created_at (TIMESTAMPTZ, Index) │
-└─────────────────────────────────┘
-```
-
-#### 1. `predictions` Table
-Records the model inference results on evaluated network traffic records:
-- `id`: Auto-incrementing primary key.
-- `model_name`: Identifier of the ML model used (e.g., `XGBoost`, `Random Forest`). Indexed for fast model-level filtering.
-- `prediction`: Integer label (`0` = Benign, `1` = Attack).
-- `attack_score`: Float confidence score / probability of cyberattack (`0.0` - `1.0`).
-- `created_at`: Timezone-aware UTC timestamp when inference was recorded.
-
-#### 2. `security_alerts` Table
-Records actionable threat alerts generated from malicious predictions:
-- `id`: Auto-incrementing primary key.
-- `prediction_id`: Foreign key referencing `predictions.id` with `ON DELETE CASCADE`.
-- `severity`: Threat severity level (`low`, `medium`, `high`, `critical`) enforced via database `CHECK` constraint.
-- `status`: Incident status (`open`, `investigating`, `resolved`, `closed`) enforced via database `CHECK` constraint (default: `open`).
-- `created_at`: Timezone-aware UTC timestamp.
-- Composite Index: Indexed on `(severity, status)` for rapid filtering in SOC dashboards.
-
----
-
-### Step 9C Prediction Persistence and Alert Management
-
-The prediction API stores each inference in PostgreSQL. When the selected model
-classifies a flow as an attack, the API creates one linked alert in the same
-transaction. Analysts can review prediction history, filter alerts, and update
-alert status through the API. See the [Step 9C API and macOS setup guide](docs/step-9c-api.md).
-
-
----
-
-### Environment Variables
-Configure these in your local `.env` file (copied from `.env.example`):
-
-| Variable | Description | Default Value |
-| :--- | :--- | :--- |
-| `DATABASE_URL` | SQLAlchemy connection URL (Psycopg 3) | `postgresql://cyberagent:local_dev_password@127.0.0.1:5433/cyberagent_db` |
-| `POSTGRES_USER` | Container PostgreSQL username | `cyberagent` |
-| `POSTGRES_PASSWORD` | Container PostgreSQL password | `local_dev_password` |
-| `POSTGRES_DB` | Target database name | `cyberagent_db` |
-| `POSTGRES_PORT` | Local host mapped port | `5433` |
-
-> [!NOTE]
-> For local development on macOS, the host port is mapped to `5433` to prevent collision with any existing local PostgreSQL service running on standard port `5432`.
-
----
-
-### Docker Compose Commands
-
-Start the PostgreSQL 17 database service:
 ```bash
 docker compose up -d postgres
 ```
 
-Check container status and health:
+Verify the actual Compose service name and local port in your project configuration.
+
+### 6. Start FastAPI
+
+From the repository root, using the established backend module:
+
 ```bash
-docker compose ps
+python -m uvicorn backend.app.main:app \
+  --host 127.0.0.1 \
+  --port 8001
 ```
 
-View database logs:
+Local API documentation:
+
+**http://127.0.0.1:8001/docs**
+
+### 7. Start the React Dashboard
+
+If the frontend is implemented:
+
 ```bash
-docker compose logs -f postgres
+cd frontend
+npm install
+npm run dev
 ```
 
-Stop the database:
-```bash
-docker compose down
-```
+Vite commonly uses:
+
+**http://localhost:5173**
+
+Check the actual development-server output for the correct URL.
 
 ---
 
-### Database Initialization and Migrations
+## 🔌 API Overview
 
-#### Alembic Migrations
-Apply database schema migrations:
-```bash
-alembic upgrade head
+The core prediction interface is exposed through FastAPI.
+
+### Single Network-Flow Prediction
+
+```http
+POST /api/v1/predict
 ```
 
-Generate static SQL without connecting:
-```bash
-alembic upgrade head --sql
-```
+Example request structure:
 
-The direct table initializer is available for scratch databases. For an existing
-database initialized without Alembic, compare the schema to the revisions before
-stamping a matching revision and upgrading.
-
-
----
-
-### Verifying Database Connectivity
-
-1. Start the FastAPI backend:
-```bash
-uvicorn backend.app.main:app --port 8000 --reload
-```
-
-2. Check the `/health` endpoint:
-```bash
-curl http://127.0.0.1:8000/health
-```
-Response:
 ```json
 {
-  "status": "ok",
-  "model_loaded": true,
-  "database": {
-    "status": "healthy",
-    "connected": true,
-    "database_url": "postgresql+psycopg://cyberagent:***@127.0.0.1:5433/cyberagent_db",
-    "error": null
+  "features": {
+    "FEATURE_NAME_1": 100,
+    "FEATURE_NAME_2": 20
   }
 }
 ```
 
----
+**Note:** This is a structural illustration, not a complete valid prediction request. The actual request must include all features required by the model and follow the API's current Pydantic schema.
 
-### Running Database & Backend Tests
-Run the comprehensive automated test suite:
-```bash
-pytest backend/tests -v
+### Model Information
+
+```http
+GET /api/v1/model-info
 ```
 
+### Health Check
+
+```http
+GET /health
+```
+
+Additional APIs may be provided for:
+
+- Batch predictions.
+- CSV upload.
+- PCAP analysis.
+- Security alerts.
+- Incident management.
+- Investigation reports.
+- Drift monitoring.
+- MCP integrations.
+
+Consult the running FastAPI OpenAPI documentation for the authoritative list of implemented endpoints.
+
 ---
 
-### Troubleshooting Common Issues
+## 🔍 Security Investigation Workflow
 
-* **`connection refused on 127.0.0.1:5433`**:
-  Ensure Docker Desktop is running and start the container with `docker compose up -d postgres`.
-* **Port 5432 already in use**:
-  The project is configured to bind to host port **`5433`** (`"127.0.0.1:5433:5432"`), preventing conflicts with native macOS Postgres instances.
-* **Driver incompatibility (`ModuleNotFoundError: No module named 'psycopg'`):**
-  Ensure dependencies are installed: `pip install -r requirements.txt`. SQLAlchemy 2.x uses `psycopg` (Psycopg 3).
-* **Resetting the local test database**:
-  ```bash
-  docker compose down -v
-  docker compose up -d postgres
-  alembic upgrade head
-  ```
+The expanded investigation architecture follows six stages.
+
+**1. Detection**
+
+XGBoost classifies incoming network-flow records.
+
+**2. Explanation**
+
+SHAP identifies model features contributing to predictions where explainability is available.
+
+**3. Alert Management**
+
+Suspicious predictions can be recorded as security alerts.
+
+**4. Incident Correlation**
+
+Related security alerts can be grouped using available contextual evidence.
+
+**5. Investigation**
+
+LangGraph coordinates controlled evidence gathering through authorized MCP tools.
+
+**6. Human Review**
+
+An analyst reviews the available findings before any consequential defensive response.
+
+The system is designed to preserve evidence provenance and avoid unsupported conclusions.
 
 ---
 
-## 🧪 Testing Strategy
+## 🧪 Testing and Validation
 
-The planned testing strategy includes:
+CyberSentinel-AI is designed to use automated testing for its ML and backend components.
 
-### Machine Learning Tests
+Important validation areas include:
 
-- Dataset schema validation
-- Missing-value handling
-- Feature transformation consistency
-- Model loading and inference
-- Classification evaluation
+- Model loading.
+- Prediction accuracy and consistency.
+- Feature schema validation.
+- Malformed API requests.
+- CSV batch inference.
+- Database persistence.
+- Alert generation.
+- Investigation workflow behavior.
+- MCP tool permissions.
+- Frontend integration.
+- Feature extraction compatibility.
+- Model drift monitoring.
 
-### Backend Tests
+Run the existing automated tests using the repository's documented test commands.
 
-- API request validation
-- Response schema validation
-- Error handling
-- Database integration
+For projects using Pytest:
 
-### Agent and MCP Tests
+```bash
+python -m pytest -v
+```
 
-- MCP tool input validation
-- Tool execution error handling
-- Investigation state management
-- Agent workflow transitions
-- Evidence reference validation
-- Human approval boundaries
+A complete evaluation should include classification metrics and tests on data not used for training or model selection.
 
-### Integration Tests
+Important metrics include:
 
-End-to-end tests will validate the flow from network data ingestion to prediction, alert creation, investigation, and report generation.
+- Precision.
+- Recall.
+- F1-score.
+- Confusion matrix.
+- False positive rate.
+- False negative rate.
+- Inference latency.
+
+Cross-day and real-network evaluations are important future validation steps because benchmark performance does not automatically translate into production performance.
+
+---
+
+## 🗺️ Development Roadmap
+
+The roadmap is organized into core development and advanced platform capabilities.
+
+| Feature | Development Status |
+|---|---|
+| Dataset preprocessing | Developed |
+| Random Forest baseline | Developed |
+| XGBoost model training and selection | Developed |
+| FastAPI single-record inference | Developed and locally tested |
+| PostgreSQL persistence | Verification required |
+| SHAP explainability | Verification required |
+| Intelligent alert grouping | Verification required |
+| Investigation timeline | Verification required |
+| Model drift monitoring | Verification required |
+| MCP security tools | Verification required |
+| React security dashboard | Verification required |
+| LangGraph investigation workflow | Verification required |
+| CSV upload and batch detection | Verification required |
+| Multi-input selection interface | Verification required |
+| PCAP file analysis | Verification required |
+| Live network monitoring | Planned |
+| External threat intelligence | Planned |
+| Security knowledge graph | Planned |
+| Human-approved response simulation | Planned |
+| Production deployment and hardening | Planned |
+
+*The roadmap intentionally distinguishes previously verified functionality from features whose implementation must be confirmed in the latest repository.*
 
 ---
 
 ## 🔐 Security Considerations
 
-CyberAgent AI is developed for defensive security research, education, and authorized security analysis.
+CyberSentinel-AI is intended for defensive security research, education, and authorized network monitoring.
 
-The system aims to follow secure engineering practices.
+The project follows these design principles:
 
-### Security Principles
+- Process only network data that users are authorized to analyze.
+- Avoid automatically executing destructive security actions.
+- Use least-privilege access for databases and security tools.
+- Validate untrusted API requests, CSV files, and packet captures.
+- Protect credentials and sensitive network metadata.
+- Preserve evidence integrity and traceability.
+- Restrict access to security investigation operations.
+- Require human approval for consequential response actions.
+- Never treat machine learning output as definitive proof of an attack.
 
-- Analyze only authorized or publicly available security data.
-- Protect secrets and API keys using environment variables.
-- Avoid committing sensitive logs or credentials to GitHub.
-- Validate user input and tool parameters.
-- Enforce appropriate access controls.
-- Treat logs and retrieved documents as untrusted content.
-- Preserve references to original evidence.
-- Separate confirmed observations from model-generated conclusions.
-- Require human authorization for potentially disruptive response actions.
-- Maintain investigation traceability.
-
-AI-generated reports are decision-support artifacts and should not automatically be treated as verified incident findings.
+**CyberSentinel-AI is a research and development project and should not be considered a fully validated replacement for an enterprise intrusion detection or incident response platform.**
 
 ---
 
-## Network Traffic Analysis
+## 🌟 Project Goals
 
-Open **Network Traffic Analysis** in the dashboard to choose an input method.
+The project aims to demonstrate practical skills in:
 
-![Manual network-flow input in the dashboard](docs/network-traffic-analysis.jpg)
+- Machine learning model development.
+- Network intrusion detection.
+- Feature engineering and preprocessing.
+- Explainable artificial intelligence.
+- REST API development.
+- Relational database integration.
+- MLOps and monitoring.
+- Security incident correlation.
+- Agentic AI workflow design.
+- MCP tool integration.
+- Full-stack application development.
+- Cybersecurity system architecture.
 
-| Method | Workflow |
-| --- | --- |
-| CSV Upload | Connect with the local batch operator token and upload a prepared UTF-8 CSV. View the benign and predicted-attack counts, filter and page through persisted rows, follow linked alerts, and export results. |
-| PCAP File Upload | Inspect an authorized Ethernet PCAP or single-interface PCAPNG. View packet counts and pseudonymized flows, and export the diagnostics. Predictions remain blocked pending feature parity. |
-| Manual Input | Enter the required numbers in the searchable form or paste a complete JSON flow. **Load example flow** fills the form with a labeled CIC-IDS2017 benchmark record when the deployed schema matches. |
-| API Integration | Read the deployed feature schema, inspect a JSON request, run the cURL or Python example, and open FastAPI’s OpenAPI documentation. |
-| Live Monitoring | The backend reports that a collector is unavailable. For future integration, run an authorized collector separately, validate its flow extraction against the model schema, and forward prepared records through an authenticated gateway. |
-
-The selected model is **XGBoost** with **78 features** and an attack threshold
-of **0.5**. Use `GET /api/v1/model-info` for the deployed feature names, order,
-threshold, and configured upload limits. CSV headers must match that order.
-The default limits are 256 KiB and 500 data rows. Optional CSV labels and flow
-metadata stay outside the model input. Manual input requires a finite number
-for every feature. CSV blanks and explicit JSON `null` values on the external
-API use the medians saved with the trained model. See the [CSV format and batch
-API guide](docs/csv-batch-prediction.md).
-
-CSV, manual, and external API submissions share feature preparation and one
-XGBoost inference pipeline. PostgreSQL stores predictions and links them to
-alerts and incidents through the existing rules. Migration
-`0009_prediction_input_source` records `csv`, `manual`, or `api` based on the
-server route. Older predictions keep a null source. Alert drill-down connects
-to an investigation when an incident association exists. Confirm malicious
-activity with independent evidence before acting on a model prediction.
-
-### Start on macOS
-
-Use Node.js 22.12 or newer, Python 3.13, Docker Desktop, and the project’s
-trusted `models/selected_model.json` and `models/xgboost_model.joblib` artifacts.
-Supply the model artifacts separately from Git. From the repo root,
-after starting Docker Desktop:
-
-```zsh
-test -d .venv || python3.13 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-test -f .env || cp .env.example .env
-docker compose up -d --wait postgres
-python -m alembic upgrade head
-export APP_ENV=development
-export BATCH_PREDICTION_TOKEN="$(openssl rand -hex 32)"
-printf '%s' "$BATCH_PREDICTION_TOKEN" | pbcopy
-python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8001 --no-proxy-headers
-```
-
-In a second terminal from the repo root:
-
-```zsh
-cd frontend
-test -f .env || cp .env.example .env
-npm ci
-npm run dev
-```
-
-Open `http://127.0.0.1:5173`. Paste the copied token into **CSV Upload**. If
-you configured a different database or API port, update the relevant local
-environment file. Keep both development services on loopback. Deploy external
-integrations behind an authenticated gateway with client-specific rate limits.
-The backend applies a configurable shared submission limit per worker through
-`PREDICTION_POSTS_PER_MINUTE` (120 by default).
-
-### Call the API
-
-From the repo root with the virtual environment active, send the cited
-CIC-IDS2017 benchmark example to the same prediction pipeline:
-
-```zsh
-curl --fail-with-body http://127.0.0.1:8001/api/v1/model-info
-python -c 'import json; flow = json.load(open("frontend/src/examples/benchmark-flow.json")); print(json.dumps({"features": flow["features"]}))' \
-  | curl --fail-with-body http://127.0.0.1:8001/api/v1/predict \
-      -H 'Content-Type: application/json' --data-binary @-
-```
-
-```python
-import json
-from pathlib import Path
-
-import httpx
-
-example = json.loads(Path("frontend/src/examples/benchmark-flow.json").read_text())
-response = httpx.post(
-    "http://127.0.0.1:8001/api/v1/predict",
-    json={"features": example["features"]},
-    timeout=15,
-)
-response.raise_for_status()
-print(response.json())
-```
-
-Open `http://127.0.0.1:8001/docs` for request and response schemas. Predictions
-return an ID, model name, classification, score, threshold, submission time,
-source, and nullable alert ID. Use `GET /api/v1/predictions/{prediction_id}` to
-retrieve a saved result. The example comes from the project’s prepared
-CIC-IDS2017 test split. See the [dataset and paper citation](https://www.unb.ca/cic/datasets/ids-2017.html).
-
-### Verify locally
-
-```zsh
-python -m pytest -q backend/tests
-python -m alembic check
-cd frontend
-npm run lint
-npm run format:check
-npm run typecheck
-npm test
-npm run build
-npx playwright install chromium
-npm run test:e2e
-```
-
-Run the PostgreSQL-specific tests with `STEP9C_TEST_DATABASE_URL` pointing to a
-disposable migrated database. The [dashboard test guide](docs/react-dashboard.md)
-and [CSV test guide](docs/csv-batch-prediction.md) describe the browser fixtures
-for live end-to-end verification.
-
-The [PCAP diagnostics guide](docs/pcap-diagnostics.md) explains the compatibility
-decision, capture formats, separate operator token, limits, routes, and tests.
-Runtime SHAP and PCAP-based predictions remain unavailable. The
-[development roadmap](docs/DEVELOPMENT_ROADMAP.md) tracks authenticated analyst
-access, explanation support, and validated live flow collection.
+The long-term objective is to build a modular, interpretable, and extensible AI-assisted security operations platform.
 
 ---
 
-## LangGraph Investigation
+## 🤝 Contributions
 
-Run a bounded, source-referenced security investigation from the dashboard
-using the existing local MCP tools. See the [architecture and setup guide](docs/langgraph-investigation.md).
+Contributions, bug reports, feature suggestions, and technical feedback are welcome.
 
----
+A typical contribution workflow is:
 
-## React Security Dashboard
+1. Fork the repository.
+2. Create a descriptive feature branch.
+3. Implement the improvement.
+4. Add appropriate tests.
+5. Submit a pull request with a clear description.
 
-The local React dashboard reads FastAPI predictions, alerts, incidents and
-drift reports. See the [frontend setup, screenshot, and API guide](docs/react-dashboard.md).
-
----
-
-## Local MCP Security Tools
-
-The local stdio server exposes read-only incident, alert, and model tools.
-See the [MCP setup and permissions guide](docs/mcp-security-tools.md).
-
----
-
-## Network Behavior Drift Monitoring
-
-The backend compares recent input distributions with a versioned training
-reference using PSI and KS. See the [setup and API guide](docs/drift-monitoring.md)
-and [development roadmap](docs/DEVELOPMENT_ROADMAP.md).
-
----
-
-## 🔮 Future Enhancements
-
-Potential future improvements include:
-
-- Multiclass attack classification
-- Real-time network event ingestion
-- Advanced anomaly detection
-- Additional threat intelligence providers
-- Automated drift scheduling and a visual history dashboard
-- Explainable AI techniques
-- Security alert prioritization
-- Automated investigation summaries
-- SIEM platform integration
-- Human feedback for model improvement
-- Advanced multi-agent collaboration
-- Production monitoring and observability
-
----
-
-## 🎓 Learning Objectives
-
-CyberAgent AI is designed to demonstrate practical experience across multiple engineering areas.
-
-| Area | Skills |
-|---|---|
-| Machine Learning | Data preprocessing, classification, feature engineering, and model evaluation |
-| Agentic AI | Stateful workflows, LLM tool use, and agent orchestration |
-| MCP | Tool servers, clients, and external system integration |
-| RAG | Embeddings, document retrieval, and knowledge-grounded generation |
-| Cybersecurity | Intrusion detection, security alerts, and incident investigation |
-| Backend Engineering | REST APIs, data validation, and database integration |
-| Frontend Engineering | Interactive dashboards and data visualization |
-| DevOps | Docker, environment configuration, testing, and deployment |
-
----
-
-## 📌 Project Status
-
-**CyberAgent AI is an active development project.**
-
-The initial development environment and project structure have been established.
-
-Current development is focused on the CSE-CIC-IDS2018 dataset exploration stage.
-
-The machine learning detection engine, agentic investigation workflows, MCP tool servers, RAG integration, and frontend dashboard remain planned development components.
-
-Documentation and results will be updated as the project progresses.
+Contributions should preserve existing ML behavior, avoid introducing security vulnerabilities, and include reproducible verification steps.
 
 ---
 
 ## 👨‍💻 Author
 
-**Arrathikasarma Aravinthan**
+**Aravinthan Arrathikasarma**
 
-AI/ML Engineering Enthusiast | Python Developer | Agentic AI & Cybersecurity
+AI Undergraduate — University of Moratuwa, Sri Lanka
 
-**GitHub:** [github.com/arrathikan](https://github.com/arrathikan)
+Interested in Machine Learning, Agentic AI, Backend Engineering, MLOps, and Cybersecurity.
 
-**LinkedIn:** [Aravinthan Arrathikasarma](https://www.linkedin.com/in/aravinthan-arrathikasarma/)
+**GitHub:** https://github.com/arrathikan
 
----
-
-## ⭐ Support the Project
-
-If you find CyberAgent AI interesting, consider starring the repository.
-
-Your support encourages continued development and improvement.
+**LinkedIn:** https://www.linkedin.com/in/aravinthan-arrathikasarma/
 
 ---
 
-<p align="center">
-  <strong>🛡️ CyberAgent AI</strong>
-</p>
+## 📄 License
 
-<p align="center">
-  <em>Detect Intelligently. Investigate Systematically. Respond Responsibly.</em>
-</p>
+Check the repository's `LICENSE` file for applicable licensing terms. No license should be assumed unless one has been explicitly added.
+
+---
+
+**CyberSentinel-AI — From Network Traffic Detection to Evidence-Based Security Investigation.**
