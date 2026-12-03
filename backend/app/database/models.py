@@ -32,6 +32,12 @@ class Prediction(Base):
     Records machine learning inference results on network flows.
     """
     __tablename__ = "predictions"
+    __table_args__ = (
+        CheckConstraint(
+            "input_source IN ('manual', 'csv', 'api')", name="ck_prediction_input_source"
+        ),
+    )
+    input_source: Mapped[str | None] = mapped_column(String(12))
 
     id: Mapped[int] = mapped_column(
         Integer,

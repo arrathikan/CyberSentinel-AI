@@ -162,6 +162,8 @@ def test_batch_lifecycle_alerts_correlation_drift_and_export(batch_api, monkeypa
     row = response.json()["items"][0]
     assert response.json()["total"] == 2 and row["row_number"] == 3
     assert row["alert_id"] is not None
+    assert row["input_source"] == "csv"
+    assert (row["model"], row["threshold"]) == ("XGBoost", 0.5)
     assert (
         asyncio.run(send("GET", f"{path}/results", params={"row_number": 1})).json()[
             "items"
@@ -178,6 +180,8 @@ def test_batch_lifecycle_alerts_correlation_drift_and_export(batch_api, monkeypa
             select(BatchPredictionRow).where(BatchPredictionRow.batch_id == batch["id"])
         ).all()
         ids = [item.prediction_id for item in links]
+        sources = db.scalars(select(Prediction.input_source).where(Prediction.id.in_(ids)))
+        assert list(sources) == ["csv"] * 3
         assert (
             len(
                 db.scalars(

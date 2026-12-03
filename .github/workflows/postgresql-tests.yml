@@ -3,7 +3,7 @@ name: PostgreSQL backend tests
 on:
   pull_request:
   push:
-    branches: [main, feature/csv-batch-prediction]
+    branches: [main, feature/multi-input-network-analysis]
 
 permissions:
   contents: read

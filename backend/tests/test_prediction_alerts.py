@@ -34,6 +34,7 @@ def client_and_engine(tmp_path, monkeypatch):
         model_name = "XGBoost"
         artifact_sha256 = "synthetic-artifact-for-tests"
         features = ["score"]
+        threshold = 0.5
 
         def predict(self, values):
             score = values["score"]
@@ -142,3 +143,32 @@ def test_alert_requires_existing_prediction(client_and_engine):
         session.add(SecurityAlert(prediction_id=-1, severity="high"))
         with pytest.raises(IntegrityError):
             session.commit()
+
+
+def test_prediction_routes_assign_source_and_bound_body(client_and_engine):
+    client, _ = client_and_engine
+    for path, source in (("predict", "api"), ("predict/manual", "manual")):
+        response = client.post(f"/api/v1/{path}", json={
+            "features": {"score": 0.12}, "input_source": "live",
+        })
+        assert response.status_code == 200
+        result = response.json()
+        assert result["input_source"] == source
+        detail = client.get(f"/api/v1/predictions/{result['prediction_id']}")
+        assert detail.json()["input_source"] == source
+        assert detail.json()["created_at"] == result["created_at"]
+        assert client.post(f"/api/v1/{path}", content=b" " * 262145).status_code == 413
+    assert client.get("/api/v1/model-info").json()["live_monitoring"] == {
+        "available": False, "reason": "collector_not_configured",
+    }
+
+
+def test_prediction_post_limit_is_shared(client_and_engine, monkeypatch):
+    client, _ = client_and_engine
+    monkeypatch.setattr(app.state, "prediction_posts_per_minute", 1)
+    assert submit(client, 0.1).status_code == 200
+    for path in ("predict/manual", "predict/batch"):
+        response = client.post(f"/api/v1/{path}", json={"features": {"score": 0.1}})
+        assert response.status_code == 429
+        assert 1 <= int(response.headers["Retry-After"]) <= 60
+    assert client.get("/api/v1/model-info").status_code == 200

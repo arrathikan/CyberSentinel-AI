@@ -34,8 +34,7 @@ from starlette.formparsers import MultiPartException, MultiPartParser
 from starlette.requests import ClientDisconnect
 
 from backend.app.api.drift import capture_samples
-from backend.app.api.incidents import UtcDatetime
-from backend.app.api.records import Database, Limit, Offset, Page
+from backend.app.api.records import Database, Limit, Offset, Page, UtcDatetime
 from backend.app.database.models import (
     BatchPredictionRow,
     Prediction,
@@ -120,12 +119,16 @@ class BatchSummary(BaseModel):
 
 
 class BatchResult(BaseModel):
+    created_at: UtcDatetime
+    input_source: Literal["csv"] = "csv"
     row_number: int
     prediction_id: int
     alert_id: int | None
     prediction: int
     label: str
     attack_score: float
+    model: str
+    threshold: float
 
 
 async def read_upload(request: Request, max_bytes: int) -> tuple[str, bytes]:
@@ -233,6 +236,7 @@ def process_batch(
             [row.metadata for row in rows],
             state.severity_policy,
             state.correlation_policy,
+            input_source="csv",
         )
         batch = PredictionBatch(
             request_key=str(key),
@@ -383,11 +387,14 @@ def batch_results(
         items=[
             BatchResult(
                 row_number=index,
+                created_at=record.created_at,
                 prediction_id=record.id,
                 alert_id=alert_id,
                 prediction=record.prediction,
                 label=record.label,
                 attack_score=record.attack_score,
+                model=record.model_name,
+                threshold=record.threshold,
             )
             for index, record, alert_id in rows
         ],

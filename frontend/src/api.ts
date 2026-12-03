@@ -16,11 +16,14 @@ export type Model = {
   model: string;
   feature_count: number;
   required_features: string[];
+  live_monitoring?: { available: false; reason: "collector_not_configured" };
+  csv_limits?: { max_bytes: number; max_rows: number };
   threshold: number;
 };
 export type Prediction = {
   id: number;
   model_name: string;
+  input_source?: "manual" | "csv" | "api" | null;
   model_version: string | null;
   prediction: number;
   label: string;
@@ -28,10 +31,12 @@ export type Prediction = {
   threshold: number;
   created_at: string;
 };
-export type Features = Record<string, number | null>;
+export type Features = Record<string, number>;
 export type PredictionResult = {
   prediction_id: number;
   alert_id: number | null;
+  input_source?: "manual" | "csv" | "api";
+  created_at?: string;
   model: string;
   prediction: number;
   label: string;

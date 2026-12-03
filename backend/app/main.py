@@ -6,7 +6,10 @@ Loads the selected machine learning model at startup.
 """
 
 import logging
+import os
 from contextlib import asynccontextmanager
+from math import ceil
+from time import monotonic
 
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import request_validation_exception_handler
@@ -25,6 +28,11 @@ from backend.app.api.severity import SeverityPolicy
 from backend.app.database.session import check_db_health
 from backend.app.ml.inference import CyberattackPredictor
 
+PREDICTION_POST_PATHS = {
+    "/api/v1/predict",
+    "/api/v1/predict/manual",
+    "/api/v1/predict/batch",
+}
 
 
 @asynccontextmanager
@@ -33,6 +41,13 @@ async def lifespan(app: FastAPI):
     app.state.correlation_policy = CorrelationPolicy.from_environment()
     app.state.drift_policy = DriftPolicy.from_environment()
     app.state.severity_policy = SeverityPolicy.from_environment()
+    app.state.prediction_posts_per_minute = int(
+        os.getenv("PREDICTION_POSTS_PER_MINUTE", "120")
+    )
+    if app.state.prediction_posts_per_minute < 0:
+        raise ValueError("PREDICTION_POSTS_PER_MINUTE must be nonnegative")
+    app.state.prediction_window_end = 0.0
+    app.state.prediction_posts = 0
     # Load the model once at application startup.
     app.state.predictor = CyberattackPredictor()
 
@@ -57,9 +72,31 @@ app.include_router(drift_router)
 app.include_router(investigations_router)
 
 
+@app.middleware("http")
+async def limit_prediction_posts(request: Request, call_next):
+    state = request.app.state
+    if (
+        request.method == "POST"
+        and request.url.path.rstrip("/") in PREDICTION_POST_PATHS
+        and state.prediction_posts_per_minute
+    ):
+        now = monotonic()
+        if now >= state.prediction_window_end:
+            state.prediction_window_end = now + 60
+            state.prediction_posts = 0
+        if state.prediction_posts >= state.prediction_posts_per_minute:
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Prediction request limit exceeded."},
+                headers={"Retry-After": str(ceil(state.prediction_window_end - now))},
+            )
+        state.prediction_posts += 1
+    return await call_next(request)
+
+
 @app.exception_handler(RequestValidationError)
 async def handle_validation_error(request: Request, exc: RequestValidationError):
-    if request.url.path == "/api/v1/predict":
+    if request.url.path in {"/api/v1/predict", "/api/v1/predict/manual"}:
         # Validation errors can otherwise echo submitted network identifiers.
         errors = [
             {"loc": error["loc"], "msg": error["msg"], "type": error["type"]}

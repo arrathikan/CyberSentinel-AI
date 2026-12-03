@@ -1,5 +1,7 @@
 """Persist model outputs with the shared alert and incident policies."""
 
+from typing import Literal
+
 from sqlalchemy.orm import Session
 
 from backend.app.api.correlation import correlate_alert
@@ -7,12 +9,20 @@ from backend.app.database.models import Prediction, SecurityAlert
 
 
 def persist_predictions(
-    db: Session, model_version, results, metadata, severity_policy, correlation_policy
+    db: Session,
+    model_version,
+    results,
+    metadata,
+    severity_policy,
+    correlation_policy,
+    *,
+    input_source: Literal["manual", "csv", "api"],
 ):
     records = []
     for output in results:
         prediction = Prediction(
             model_name=output["model"],
+            input_source=input_source,
             model_version=model_version,
             prediction=output["prediction"],
             attack_score=output["attack_score"],
@@ -39,6 +49,8 @@ def persist_predictions(
             {
                 **output,
                 "prediction_id": prediction.id,
+                "input_source": prediction.input_source,
+                "created_at": prediction.created_at,
                 "alert_id": alert.id if alert else None,
             }
         )

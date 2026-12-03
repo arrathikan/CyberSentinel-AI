@@ -2,13 +2,14 @@
 
 from datetime import datetime
 from enum import Enum
-from typing import Annotated, Generic, TypeVar
+from typing import Annotated, Generic, Literal, TypeVar
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
-from pydantic import BaseModel, ConfigDict
+from pydantic import AfterValidator, BaseModel, ConfigDict
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from backend.app.api.correlation import utc
 from backend.app.database.models import AlertStatusChange, Prediction, SecurityAlert
 from backend.app.database.session import get_db
 
@@ -17,6 +18,8 @@ Database = Annotated[Session, Depends(get_db)]
 Limit = Annotated[int, Query(ge=1, le=100)]
 Offset = Annotated[int, Query(ge=0, le=2**63 - 1)]
 AlertID = Annotated[int, Path(ge=1, le=2147483647)]
+PredictionSource = Literal["manual", "csv", "api"]
+UtcDatetime = Annotated[datetime, AfterValidator(utc)]
 
 
 class Severity(str, Enum):
@@ -46,12 +49,13 @@ class PredictionRecord(BaseModel):
 
     id: int
     model_name: str
+    input_source: PredictionSource | None = None
     model_version: str | None
     prediction: int
     label: str
     attack_score: float
     threshold: float
-    created_at: datetime
+    created_at: UtcDatetime
 
 
 class AlertRecord(BaseModel):
@@ -130,6 +134,23 @@ def prediction_history(
         total=db.scalar(select(func.count()).select_from(Prediction).where(*filters)),
         limit=limit,
         offset=offset,
+    )
+
+
+class PredictionDetail(PredictionRecord):
+    alert_id: int | None
+
+
+@router.get("/predictions/{prediction_id}")
+def prediction_detail(prediction_id: AlertID, db: Database) -> PredictionDetail:
+    record = db.get(Prediction, prediction_id)
+    if record is None:
+        raise HTTPException(404, "Prediction not found.")
+    alert_id = db.scalar(
+        select(SecurityAlert.id).where(SecurityAlert.prediction_id == prediction_id)
+    )
+    return PredictionDetail(
+        **PredictionRecord.model_validate(record).model_dump(), alert_id=alert_id
     )
 
 

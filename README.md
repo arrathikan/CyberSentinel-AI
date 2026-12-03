@@ -879,11 +879,129 @@ AI-generated reports are decision-support artifacts and should not automatically
 
 ---
 
-## CSV Batch Prediction
+## Network Traffic Analysis
 
-Upload prepared network-flow CSV data in Network Traffic Analysis. The
-dashboard displays persisted results, generated alerts, and an export.
-See the [CSV setup and API guide](docs/csv-batch-prediction.md).
+Open **Network Traffic Analysis** in the dashboard to choose an input method.
+
+![Network Traffic Analysis showing all four choices and the empty manual form](docs/network-traffic-analysis.jpg)
+
+| Method | Workflow |
+| --- | --- |
+| CSV Upload | Connect with the local batch operator token and upload a prepared UTF-8 CSV. View the benign and predicted-attack counts, filter and page through persisted rows, follow linked alerts, and export results. |
+| Manual Input | Enter the required numbers in the searchable form or paste a complete JSON flow. **Load example flow** fills the form with a labeled CIC-IDS2017 benchmark record when the deployed schema matches. |
+| API Integration | Read the deployed feature schema, inspect a JSON request, run the cURL or Python example, and open FastAPI’s OpenAPI documentation. |
+| Live Monitoring | The backend reports that a collector is unavailable. For future integration, run an authorized collector separately, validate its flow extraction against the model schema, and forward prepared records through an authenticated gateway. |
+
+The selected model is **XGBoost** with **78 features** and an attack threshold
+of **0.5**. Use `GET /api/v1/model-info` for the deployed feature names, order,
+threshold, and configured upload limits. CSV headers must match that order.
+The default limits are 256 KiB and 500 data rows. Optional CSV labels and flow
+metadata stay outside the model input. Manual input requires a finite number
+for every feature. CSV blanks and explicit JSON `null` values on the external
+API use the medians saved with the trained model. See the [CSV format and batch
+API guide](docs/csv-batch-prediction.md).
+
+CSV, manual, and external API submissions share feature preparation and one
+XGBoost inference pipeline. PostgreSQL stores predictions and links them to
+alerts and incidents through the existing rules. Migration
+`0009_prediction_input_source` records `csv`, `manual`, or `api` based on the
+server route. Older predictions keep a null source. Alert drill-down connects
+to an investigation when an incident association exists. Confirm malicious
+activity with independent evidence before acting on a model prediction.
+
+### Start on macOS
+
+Use Node.js 22.12 or newer, Python 3.13, Docker Desktop, and the project’s
+trusted `models/selected_model.json` and `models/xgboost_model.joblib` artifacts.
+Supply the model artifacts separately from Git. From the repo root,
+after starting Docker Desktop:
+
+```zsh
+test -d .venv || python3.13 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+test -f .env || cp .env.example .env
+docker compose up -d --wait postgres
+python -m alembic upgrade head
+export APP_ENV=development
+export BATCH_PREDICTION_TOKEN="$(openssl rand -hex 32)"
+printf '%s' "$BATCH_PREDICTION_TOKEN" | pbcopy
+python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8001 --no-proxy-headers
+```
+
+In a second terminal from the repo root:
+
+```zsh
+cd frontend
+test -f .env || cp .env.example .env
+npm ci
+npm run dev
+```
+
+Open `http://127.0.0.1:5173`. Paste the copied token into **CSV Upload**. If
+you configured a different database or API port, update the relevant local
+environment file. Keep both development services on loopback. Deploy external
+integrations behind an authenticated gateway with client-specific rate limits.
+The backend applies a configurable shared submission limit per worker through
+`PREDICTION_POSTS_PER_MINUTE` (120 by default).
+
+### Call the API
+
+From the repo root with the virtual environment active, send the cited
+CIC-IDS2017 benchmark example to the same prediction pipeline:
+
+```zsh
+curl --fail-with-body http://127.0.0.1:8001/api/v1/model-info
+python -c 'import json; flow = json.load(open("frontend/src/examples/benchmark-flow.json")); print(json.dumps({"features": flow["features"]}))' \
+  | curl --fail-with-body http://127.0.0.1:8001/api/v1/predict \
+      -H 'Content-Type: application/json' --data-binary @-
+```
+
+```python
+import json
+from pathlib import Path
+
+import httpx
+
+example = json.loads(Path("frontend/src/examples/benchmark-flow.json").read_text())
+response = httpx.post(
+    "http://127.0.0.1:8001/api/v1/predict",
+    json={"features": example["features"]},
+    timeout=15,
+)
+response.raise_for_status()
+print(response.json())
+```
+
+Open `http://127.0.0.1:8001/docs` for request and response schemas. Predictions
+return an ID, model name, classification, score, threshold, submission time,
+source, and nullable alert ID. Use `GET /api/v1/predictions/{prediction_id}` to
+retrieve a saved result. The example comes from the project’s prepared
+CIC-IDS2017 test split. See the [dataset and paper citation](https://www.unb.ca/cic/datasets/ids-2017.html).
+
+### Verify locally
+
+```zsh
+python -m pytest -q backend/tests
+python -m alembic check
+cd frontend
+npm run lint
+npm run format:check
+npm run typecheck
+npm test
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+Run the PostgreSQL-specific tests with `STEP9C_TEST_DATABASE_URL` pointing to a
+disposable migrated database. The [dashboard test guide](docs/react-dashboard.md)
+and [CSV test guide](docs/csv-batch-prediction.md) describe the browser fixtures
+for live end-to-end verification.
+
+Runtime SHAP explanations and direct PCAP ingestion are unavailable. The
+[development roadmap](docs/DEVELOPMENT_ROADMAP.md) tracks authenticated analyst
+access, explanation support, and validated live flow collection.
 
 ---
 

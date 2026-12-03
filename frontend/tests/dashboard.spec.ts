@@ -43,6 +43,19 @@ test("responsive navigation and keyboard access", async ({ page }) => {
     page.getByRole("heading", { name: "Predictions", exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Feature" })).toBeVisible();
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await page
+    .getByRole("link", { name: "Network Traffic Analysis", exact: true })
+    .click();
+  const methods = page.getByRole("navigation", {
+    name: "Network input methods",
+  });
+  await expect(methods.getByRole("link")).toHaveCount(4);
+  const manual = methods.getByRole("link", { name: /Manual Input/ });
+  await manual.focus();
+  await page.keyboard.press("Enter");
+  await expect(manual).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("textbox", { name: "Feature" })).toBeVisible();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
