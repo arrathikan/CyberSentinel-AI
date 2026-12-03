@@ -1,21 +1,39 @@
 import type { Features } from "./api";
+import benchmark from "./examples/benchmark-flow.json";
 
-export const maxFileSize = 256 * 1024;
+const maxJsonBytes = 256 * 1024;
+const maxFeatureValue = 3.4028234663852886e38;
 const numeric = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
+
+export function benchmarkFeatures(names: string[]): Features | undefined {
+  const features: Features = benchmark.features;
+  if (
+    names.length !== Object.keys(features).length ||
+    !names.every((name) => Object.hasOwn(features, name))
+  )
+    return;
+  return Object.fromEntries(names.map((name) => [name, features[name]]));
+}
+
+function requireNumber(value: unknown, feature: string) {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw new Error(`${feature} must be a finite number.`);
+  }
+  if (Math.abs(value) > maxFeatureValue) {
+    throw new Error(`${feature} exceeds the supported numeric range.`);
+  }
+  return value;
+}
 
 export function parseNumber(value: string, feature: string) {
   const input = value.trim();
-  if (!input || input.toLowerCase() === "null") return null;
-  const parsed = Number(input);
-  if (!numeric.test(input) || !Number.isFinite(parsed)) {
-    throw new Error(`${feature} must be a finite number or null.`);
-  }
-  return parsed;
+  if (!input) throw new Error(`${feature} is required.`);
+  return requireNumber(numeric.test(input) ? Number(input) : NaN, feature);
 }
 
 export function parseJson(value: string, names: string[]): Features {
-  if (value.length > maxFileSize)
-    throw new Error("JSON must be at most 256 KB.");
+  if (new TextEncoder().encode(value).length > maxJsonBytes)
+    throw new Error("JSON must be at most 256 KiB.");
   let decoded: unknown;
   try {
     decoded = JSON.parse(value);
@@ -38,15 +56,6 @@ export function parseJson(value: string, names: string[]): Features {
   if (Object.keys(source).length !== names.length)
     throw new Error("Remove fields outside the required model schema.");
   return Object.fromEntries(
-    names.map((name) => {
-      const value = source[name];
-      if (
-        value !== null &&
-        (typeof value !== "number" || !Number.isFinite(value))
-      ) {
-        throw new Error(`${name} must be a finite number or null.`);
-      }
-      return [name, value];
-    }),
+    names.map((name) => [name, requireNumber(source[name], name)]),
   );
 }

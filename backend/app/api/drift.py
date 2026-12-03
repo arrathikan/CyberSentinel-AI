@@ -22,8 +22,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from backend.app.api.incidents import UtcDatetime
-from backend.app.api.records import Database, Limit, Offset, Page
+from backend.app.api.records import Database, Limit, Offset, Page, UtcDatetime
 from backend.app.database.models import (
     DriftFeatureResult,
     DriftReference,

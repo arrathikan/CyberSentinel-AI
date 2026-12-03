@@ -67,6 +67,17 @@ def test_predict_endpoint(client):
     assert "prediction" in result
     assert "label" in result
     assert result["label"] in ["Benign", "Attack"]
+    manual = client.post("/api/v1/predict/manual", json={"features": sample_features})
+    assert manual.status_code == 200
+    for key in ("prediction", "label", "attack_score", "threshold", "model"):
+        assert result[key] == manual.json()[key]
+
+    sample_features[required_features[0]] = None
+    assert client.post("/api/v1/predict", json={"features": sample_features}).status_code == 200
+    assert client.post("/api/v1/predict/manual", json={"features": sample_features}).status_code == 422
+    sample_features[required_features[0]] = 1e100
+    for path in ("predict", "predict/manual"):
+        assert client.post(f"/api/v1/{path}", json={"features": sample_features}).status_code == 422
 
 
 def test_inference_accepts_large_finite_integer():

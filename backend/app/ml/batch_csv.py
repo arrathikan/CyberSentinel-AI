@@ -9,6 +9,7 @@ from math import isfinite
 from pydantic import ValidationError
 
 from backend.app.api.correlation import FlowMetadata
+from backend.app.ml.inference import MAX_FEATURE_VALUE
 
 NUMERIC = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
 LABEL = "binary_label"
@@ -64,7 +65,7 @@ def parse_csv(raw: bytes, features: list[str], max_rows: int) -> list[CsvFlow]:
                         f"Data row {index}, {name}: expected a finite number or blank."
                     )
                 number = float(value)
-                if not isfinite(number) or abs(number) > 3.4028234663852886e38:
+                if not isfinite(number) or abs(number) > MAX_FEATURE_VALUE:
                     raise ValueError(
                         f"Data row {index}, {name}: expected a finite number or blank."
                     )

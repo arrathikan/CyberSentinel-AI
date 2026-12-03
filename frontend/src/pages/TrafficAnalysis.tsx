@@ -1,12 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
 import { Download, Upload } from "lucide-react";
-import { api, type Model, type Page, paged, request, useApi } from "../api";
+import {
+  api,
+  type Model,
+  type Page,
+  type PredictionResult,
+  paged,
+  request,
+  useApi,
+} from "../api";
+import { PredictionTable } from "../PredictionTable";
 import {
   Badge,
   DataTable,
-  Heading,
   Pagination,
   Panel,
   QueryState,
@@ -31,13 +38,7 @@ type Batch = {
   created_at: string;
   completed_at: string;
 };
-type BatchRow = {
-  row_number: number;
-  prediction_id: number;
-  alert_id: number | null;
-  label: string;
-  attack_score: number;
-};
+type BatchRow = PredictionResult & { row_number: number };
 const size = 20;
 const base = `${api}/predict/batches`;
 
@@ -55,10 +56,6 @@ export function TrafficAnalysis() {
   );
   return (
     <>
-      <Heading
-        title="Network Traffic Analysis"
-        description="Run batch predictions on prepared network-flow CSV records."
-      />
       <Panel title="Batch access">
         <div className="panel-body">
           {access ? (
@@ -119,6 +116,7 @@ function BatchWorkspace({
   access: { token: string; id: string };
   model?: Model;
 }) {
+  const maxBytes = model?.csv_limits?.max_bytes ?? 2_097_152;
   const cache = useQueryClient();
   const [file, setFile] = useState<File>();
   const [batchId, setBatchId] = useState<number>();
@@ -240,8 +238,8 @@ function BatchWorkspace({
             const problem =
               !file || !file.name.toLowerCase().endsWith(".csv")
                 ? "Choose a .csv file."
-                : file.size > 2_097_152
-                  ? "CSV files cannot exceed 2 MiB."
+                : file.size > maxBytes
+                  ? `CSV files cannot exceed ${maxBytes.toLocaleString()} bytes.`
                   : "";
             setInputError(problem);
             if (problem || !file) {
@@ -279,7 +277,9 @@ function BatchWorkspace({
               />
               <small id="batch-file-help">
                 Drop one UTF-8 CSV or choose a file. Use the required model
-                feature order.
+                feature order.{" "}
+                {model?.csv_limits &&
+                  `Limit ${maxBytes.toLocaleString()} bytes and ${model.csv_limits.max_rows.toLocaleString()} data rows.`}
               </small>
             </div>
           </div>
@@ -443,31 +443,10 @@ function BatchWorkspace({
           {results.data ? (
             <>
               {results.data.items.length ? (
-                <DataTable
+                <PredictionTable
                   name="Batch prediction results"
-                  headers={[
-                    "Source row",
-                    "Prediction",
-                    "Classification",
-                    "Attack score",
-                    "Alert",
-                  ]}
-                  rows={results.data.items.map((row) => ({
-                    key: row.row_number,
-                    cells: [
-                      row.row_number,
-                      `#${row.prediction_id}`,
-                      <Badge value={row.label} />,
-                      score(row.attack_score),
-                      row.alert_id ? (
-                        <Link to={`/alerts/${row.alert_id}`}>
-                          #{row.alert_id}
-                        </Link>
-                      ) : (
-                        "—"
-                      ),
-                    ],
-                  }))}
+                  results={results.data.items}
+                  showRowNumber
                 />
               ) : (
                 <State message="No records match the current filters." />

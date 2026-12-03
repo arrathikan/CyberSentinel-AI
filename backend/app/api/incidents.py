@@ -4,19 +4,17 @@ from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Path
-from pydantic import AfterValidator, BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from backend.app.api.correlation import utc
 from backend.app.api.records import (
-    AlertID, AlertRecord, Database, Limit, Offset, Page, Severity, Status, alert_record,
+    AlertID, AlertRecord, Database, Limit, Offset, Page, Severity, Status, UtcDatetime, alert_record,
 )
 from backend.app.database.models import Incident, IncidentAlert, SecurityAlert
 
 router = APIRouter(prefix="/api/v1", tags=["Incidents"])
 IncidentID = Annotated[int, Path(ge=1, le=2147483647)]
-UtcDatetime = Annotated[datetime, AfterValidator(utc)]
 
 
 class IncidentRecord(BaseModel):

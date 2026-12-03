@@ -37,9 +37,30 @@ test("uploads a real CSV, reads persisted predictions and downloads the export",
   ).toBeVisible();
   const table = page.getByRole("region", { name: "Batch prediction results" });
   await expect(table.getByRole("row")).toHaveCount(9);
+  const results = await request.get(
+    `/api/v1/predict/batches/${batch.id}/results`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+  const first = (await results.json()).items[0];
+  const detail = await request.get(
+    `/api/v1/predictions/${first.prediction_id}`,
+  );
+  expect(await detail.json()).toMatchObject({
+    input_source: "csv",
+    attack_score: first.attack_score,
+    model_name: first.model,
+    created_at: first.created_at,
+  });
   await page.getByLabel("Classification").selectOption("1");
   await expect(table.getByRole("row")).toHaveCount(batch.attack_count + 1);
-  const alert = table.getByRole("link").first();
+  const alert = table
+    .getByRole("row")
+    .nth(1)
+    .getByRole("cell")
+    .last()
+    .getByRole("link");
   await expect(alert).toBeVisible();
 
   const exported = page.waitForEvent("download");

@@ -13,8 +13,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from backend.app.agents.graph import InvestigationReport
-from backend.app.api.incidents import IncidentID, UtcDatetime
-from backend.app.api.records import Database, Limit, Offset, Page
+from backend.app.api.incidents import IncidentID
+from backend.app.api.records import Database, Limit, Offset, Page, UtcDatetime
 from backend.app.database.models import Incident, Investigation
 from backend.app.services.investigation_service import claim, run_investigation
 

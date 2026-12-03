@@ -36,7 +36,7 @@ Open the printed local URL (normally `http://127.0.0.1:5173`).
 The browser uses relative same-origin URLs through Vite, so FastAPI requires
 no CORS changes. For another backend port, update `frontend/.env` and
 restart Vite. For production, serve `frontend/dist` behind an authenticated
-gateway that forwards `/api/v1` and `/health` to FastAPI and falls back to
+gateway that forwards `/api/v1`, `/health`, `/docs`, and `/openapi.json` to FastAPI and falls back to
 `index.html` for client-side routes. Keep credentials out of Vite variables.
 FastAPI does not currently implement analyst authentication, so bind both
 development services to loopback and restrict access at the gateway.
@@ -47,7 +47,7 @@ development services to loopback and restrict access at the gateway.
 | --- | --- |
 | Dashboard | Prediction, alert, incident and health APIs. Totals use server-side counts. Active alerts are open or investigating. The activity chart covers the latest 100 predictions. |
 | Predictions | Model schema, single-record prediction submission and history. All 78 XGBoost inputs are supported in the form and JSON entry. |
-| Network Traffic Analysis | Authorized multipart CSV batch upload, history, result filtering, and export. See the [CSV batch guide](csv-batch-prediction.md). |
+| Network Traffic Analysis | CSV upload, manual prediction, API integration examples, and live collector availability. See the [CSV batch guide](csv-batch-prediction.md). |
 | Security Alerts | Filter and paginate the queue, look up an ID, inspect its prediction and status history, and follow incident links. Status editing awaits authorized analyst access. |
 | Incidents | Filter and paginate incidents, inspect observed times and associated alert counts, and read correlation reasons. Host values and pseudonymous keys are excluded from the API. |
 | Investigation Center | Select an incident and inspect its original alerts in observation order. Persisted evidence, investigation timelines and analyst notes are unavailable. |
@@ -80,5 +80,6 @@ migrated PostgreSQL database. Prepare an incident with related alerts and a
 drift report, and set `DASHBOARD_LIVE_FLOW` to a local JSON file containing the
 ordered feature object for one prepared row. Use
 `DASHBOARD_EXTERNAL_SERVER=1 npm run test:e2e` with both servers already
-running. The live test writes one prediction. Without the fixture path the
-test is skipped and the responsive keyboard test uses controlled fixtures.
+running. Set `DASHBOARD_TEST_BASE_URL` if Vite uses a port other than 5173. The
+live tests write prediction and batch records. The responsive keyboard test
+uses controlled fixtures and runs without the live fixture paths.

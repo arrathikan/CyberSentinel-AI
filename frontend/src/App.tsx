@@ -17,7 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { type Health, useApi } from "./api";
-import { Predictions } from "./pages/Predictions";
+import { Predictions, PredictionDetails } from "./pages/Predictions";
 import { Alerts, Incidents, Investigation } from "./pages/Records";
 import { Drift } from "./pages/Drift";
 import { Explainability, SecurityTools, Settings } from "./pages/Support";
@@ -28,7 +28,7 @@ const Overview = lazy(async () => ({
 }));
 
 const TrafficAnalysis = lazy(async () => ({
-  default: (await import("./pages/TrafficAnalysis")).TrafficAnalysis,
+  default: (await import("./pages/NetworkInputs")).NetworkInputs,
 }));
 
 const navigation = [
@@ -158,8 +158,9 @@ export function App() {
               }
             />
             <Route path="/predictions" element={<Predictions />} />
+            <Route path="/predictions/:id" element={<PredictionDetails />} />
             <Route
-              path="/traffic-analysis"
+              path="/traffic-analysis/*"
               element={
                 <Suspense
                   fallback={

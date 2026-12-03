@@ -1,6 +1,12 @@
 import "@testing-library/jest-dom/vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
@@ -61,10 +67,14 @@ function fixtures(input: RequestInfo | URL) {
         feature_count: 2,
         required_features: ["Flow Duration", "Destination Port"],
         threshold: 0.5,
+        live_monitoring: {
+          available: false,
+          reason: "collector_not_configured",
+        },
       });
     case "/api/v1/predictions":
       return reply(page([], url.searchParams.has("prediction") ? 41 : 107));
-    case "/api/v1/predict":
+    case "/api/v1/predict/manual":
       return reply({
         prediction_id: 84,
         alert_id: null,
@@ -123,7 +133,10 @@ function fixtures(input: RequestInfo | URL) {
 }
 
 function mount(path: string, handler = fixtures) {
-  const fetch = vi.fn(async (input: RequestInfo | URL) => handler(input));
+  const fetch = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
+    void _init;
+    return handler(input);
+  });
   vi.stubGlobal("fetch", fetch);
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -147,9 +160,10 @@ describe("prediction validation", () => {
   it("rejects nonnumeric JSON and missing features", () => {
     expect(() => parseJson('{"a":"12"}', ["a"])).toThrow("finite number");
     expect(() => parseJson('{"b":12}', ["a"])).toThrow("Missing");
-    expect(parseJson('{"features":{"a":null,"b":2}}', ["b", "a"])).toEqual({
+    expect(() => parseJson('{"a":null}', ["a"])).toThrow("finite number");
+    expect(parseJson('{"features":{"a":1,"b":2}}', ["b", "a"])).toEqual({
       b: 2,
-      a: null,
+      a: 1,
     });
     expect(() => parseNumber("Infinity", "a")).toThrow("finite number");
   });
@@ -178,10 +192,13 @@ it("validates inputs before sending and displays a persisted prediction", async 
   fireEvent.change(input, { target: { value: "wrong" } });
   fireEvent.click(screen.getByRole("button", { name: "Run prediction" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("finite number");
-  expect(fetch.mock.calls.some(([path]) => path === "/api/v1/predict")).toBe(
-    false,
-  );
+  expect(
+    fetch.mock.calls.some(([path]) => path === "/api/v1/predict/manual"),
+  ).toBe(false);
   fireEvent.change(input, { target: { value: "100" } });
+  fireEvent.change(screen.getByRole("textbox", { name: "Destination Port" }), {
+    target: { value: "443" },
+  });
   fireEvent.click(screen.getByRole("button", { name: "Run prediction" }));
   expect(await screen.findByText("#84")).toBeInTheDocument();
   expect(screen.getByText("Benign")).toBeInTheDocument();
@@ -268,4 +285,64 @@ it("submits one multipart batch and displays server validation feedback", async 
   expect(
     fetch.mock.calls.filter(([path]) => path === "/api/v1/predict/batch"),
   ).toHaveLength(1);
+});
+
+it("switches between four input methods and displays live collector status from metadata", async () => {
+  mount("/traffic-analysis");
+  const navigation = await screen.findByRole("navigation", {
+    name: "Network input methods",
+  });
+  expect(within(navigation).getAllByRole("link")).toHaveLength(4);
+  fireEvent.click(
+    within(navigation).getByRole("link", { name: /Live Monitoring/ }),
+  );
+  expect(
+    await screen.findByText(
+      "Collector not configured. Live monitoring is unavailable.",
+    ),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /start monitoring/i }),
+  ).toBeNull();
+  fireEvent.click(
+    within(navigation).getByRole("link", { name: /API Integration/ }),
+  );
+  expect(await screen.findByText("JSON template")).toBeInTheDocument();
+  expect(screen.getByText(/"Flow Duration": null/)).toBeInTheDocument();
+  expect(
+    screen.getByRole("link", { name: "Open FastAPI docs" }),
+  ).toHaveAttribute("href", "/docs");
+});
+
+it("filters manual fields without dropping the rest of the deployed schema", async () => {
+  const fetch = mount("/traffic-analysis/manual");
+  const field = await screen.findByRole("textbox", { name: "Flow Duration" });
+  fireEvent.change(field, { target: { value: "12" } });
+  fireEvent.change(screen.getByRole("searchbox", { name: "Find a feature" }), {
+    target: { value: "destination" },
+  });
+  expect(screen.queryByRole("textbox", { name: "Flow Duration" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Run prediction" }));
+  expect(
+    await screen.findByText("Destination Port is required."),
+  ).toBeInTheDocument();
+  expect(
+    fetch.mock.calls.some(([path]) => path === "/api/v1/predict/manual"),
+  ).toBe(false);
+  fireEvent.change(screen.getByRole("textbox", { name: "Destination Port" }), {
+    target: { value: "443" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Run prediction" }));
+  await screen.findByText("#84");
+  const call = fetch.mock.calls.find(
+    ([path]) => path === "/api/v1/predict/manual",
+  );
+  expect(call).toBeDefined();
+  expect(JSON.parse((call?.[1] as RequestInit).body as string)).toEqual({
+    features: { "Flow Duration": 12, "Destination Port": 443 },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Clear input" }));
+  expect(screen.getByRole("textbox", { name: "Flow Duration" })).toHaveValue(
+    "",
+  );
 });

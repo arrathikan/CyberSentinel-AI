@@ -18,6 +18,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[3]
 MODEL_DIR = ROOT / "models"
+MAX_FEATURE_VALUE = 3.4028234663852886e38
 
 ALLOWED_MODELS = {
     "models/random_forest_model.joblib",
@@ -77,6 +78,9 @@ class CyberattackPredictor:
         if hasattr(self.model, "n_features_in_"):
             if self.model.n_features_in_ != len(self.features):
                 raise ValueError("Model feature count mismatch")
+        trained_names = getattr(self.model, "feature_names_in_", None)
+        if trained_names is not None and list(trained_names) != self.features:
+            raise ValueError("Model feature names or order mismatch")
 
         logging.getLogger(__name__).info("Loaded %s (%d features)", self.model_name, len(self.features))
 
@@ -95,12 +99,12 @@ class CyberattackPredictor:
         provided = set(values)
 
         missing = sorted(expected - provided)
-        unexpected = sorted(provided - expected)
+        unexpected = provided - expected
 
         if missing or unexpected:
             raise ValueError(
                 f"Missing features: {missing[:10]}; "
-                f"Unexpected features: {unexpected[:10]}"
+                f"Unexpected feature count: {len(unexpected)}"
             )
 
         cleaned = {}
@@ -131,6 +135,8 @@ class CyberattackPredictor:
                 raise ValueError(
                     f"{feature} must be finite"
                 )
+            if abs(numeric_value) > MAX_FEATURE_VALUE:
+                raise ValueError(f"{feature} exceeds the supported numeric range")
 
             cleaned[feature] = numeric_value
 

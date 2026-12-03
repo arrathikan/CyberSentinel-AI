@@ -107,6 +107,7 @@ docker compose up -d --wait postgres
 python -m alembic upgrade head
 python -m ml_training.scripts.build_drift_reference
 APP_ENV=development DRIFT_COLLECT=true DRIFT_LOCAL_ANALYSIS=true DRIFT_SOURCE=synthetic \
+  PREDICTION_POSTS_PER_MINUTE=0 \
   python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers
 ```
 

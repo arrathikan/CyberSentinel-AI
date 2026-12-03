@@ -17,6 +17,8 @@ export default defineConfig(({ mode }) => {
   const proxy = {
     "/api/v1": { target: target.origin },
     "/health": { target: target.origin },
+    "/docs": { target: target.origin },
+    "/openapi.json": { target: target.origin },
   };
   return {
     plugins: [react(), tailwind()],
