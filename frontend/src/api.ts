@@ -141,7 +141,12 @@ export async function request<T>(
             503: "The API or its database is unavailable.",
           } as Record<number, string>
         )[response.status] ?? "The API could not complete this request.";
-      if (
+      if (path.startsWith("/api/v1/traffic/pcap")) {
+        const payload = await response.json().catch(() => null);
+        const detail = payload?.detail?.message;
+        if (typeof detail === "string" && detail.length <= 300)
+          message = detail;
+      } else if (
         path === "/api/v1/predict/batch" &&
         [400, 408, 413, 415, 422].includes(response.status)
       ) {
@@ -176,6 +181,15 @@ export async function request<T>(
     clearTimeout(timeout);
     init.signal?.removeEventListener("abort", abort);
   }
+}
+
+export function downloadCsv(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 export const api = "/api/v1";

@@ -1,10 +1,11 @@
-import { Activity, Code2, FileUp, Keyboard } from "lucide-react";
+import { Activity, Code2, FileSearch, FileUp, Keyboard } from "lucide-react";
 import { NavLink, Route, Routes } from "react-router-dom";
 import { api, type Model, useApi } from "../api";
 import { Heading, Panel, QueryState, State, score } from "../components";
 import benchmark from "../examples/benchmark-flow.json";
 import { benchmarkFeatures } from "../prediction-input";
 import { Predictions } from "./Predictions";
+import { PcapAnalysis } from "./PcapAnalysis";
 import { TrafficAnalysis } from "./TrafficAnalysis";
 
 const methods = [
@@ -13,6 +14,13 @@ const methods = [
     path: "/traffic-analysis",
     icon: FileUp,
     description: "Upload prepared flow records for batch prediction.",
+  },
+  {
+    name: "PCAP File Upload",
+    path: "/traffic-analysis/pcap",
+    icon: FileSearch,
+    description:
+      "Inspect authorized packet captures and review flow diagnostics.",
   },
   {
     name: "Manual Input",
@@ -40,7 +48,7 @@ export function NetworkInputs() {
     <>
       <Heading
         title="Network Traffic Analysis"
-        description="Choose how to submit prepared network flows to the deployed model."
+        description="Submit prepared flows for prediction or inspect a saved packet capture."
       />
       <nav className="input-method-grid" aria-label="Network input methods">
         {methods.map(({ name, path, icon: Icon, description }) => (
@@ -53,6 +61,7 @@ export function NetworkInputs() {
       </nav>
       <Routes>
         <Route index element={<TrafficAnalysis />} />
+        <Route path="pcap" element={<PcapAnalysis />} />
         <Route path="manual" element={<Predictions embedded />} />
         <Route path="api" element={<ApiIntegration />} />
         <Route path="live" element={<LiveMonitoring />} />
@@ -173,10 +182,6 @@ function ApiIntegration() {
               seconds in <code>Retry-After</code>.
             </li>
             <li>
-              <code>429</code> Submission rate limit reached. Wait for the{" "}
-              <code>Retry-After</code> interval.
-            </li>
-            <li>
               <code>503</code> Database unavailable or batch access disabled.
             </li>
           </ul>
@@ -272,9 +277,8 @@ function LiveMonitoring() {
           </li>
         </ul>
         <p>
-          This deployment accepts prepared flows. Packet capture and direct PCAP
-          ingestion require a separate collector and feature extraction
-          pipeline.
+          For saved captures, use PCAP File Upload to inspect flow diagnostics.
+          Live capture requires a separately configured collector.
         </p>
       </div>
     </Panel>

@@ -287,12 +287,12 @@ it("submits one multipart batch and displays server validation feedback", async 
   ).toHaveLength(1);
 });
 
-it("switches between four input methods and displays live collector status from metadata", async () => {
+it("switches between five input methods and displays live collector status from metadata", async () => {
   mount("/traffic-analysis");
   const navigation = await screen.findByRole("navigation", {
     name: "Network input methods",
   });
-  expect(within(navigation).getAllByRole("link")).toHaveLength(4);
+  expect(within(navigation).getAllByRole("link")).toHaveLength(5);
   fireEvent.click(
     within(navigation).getByRole("link", { name: /Live Monitoring/ }),
   );
@@ -345,4 +345,82 @@ it("filters manual fields without dropping the rest of the deployed schema", asy
   expect(screen.getByRole("textbox", { name: "Flow Duration" })).toHaveValue(
     "",
   );
+});
+
+it("shows a structured PCAP validation response after uploading a capture", async () => {
+  const fetch = mount("/traffic-analysis/pcap", (input) => {
+    const path = String(input);
+    if (path.endsWith("/capabilities"))
+      return reply({
+        limits: { max_bytes: 256, max_packets: 25, max_flows: 10 },
+      });
+    if (path.endsWith("/upload"))
+      return reply(
+        {
+          detail: {
+            code: "invalid_capture",
+            message: "The capture is corrupted or truncated.",
+          },
+        },
+        422,
+      );
+    return fixtures(input);
+  });
+  fireEvent.change(await screen.findByLabelText("PCAP operator token"), {
+    target: { value: "p".repeat(64) },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Connect to PCAP diagnostics" }),
+  );
+  const input = await screen.findByLabelText("Capture file");
+  fireEvent.change(input, {
+    target: { files: [new File(["invalid"], "invalid.csv")] },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Inspect capture" }));
+  expect(
+    await screen.findByText("Choose a .pcap or .pcapng file."),
+  ).toBeInTheDocument();
+  expect(
+    fetch.mock.calls.filter(([url]) => String(url).endsWith("/upload")),
+  ).toHaveLength(0);
+  fireEvent.change(input, {
+    target: { files: [new File(["invalid"], "invalid.pcap")] },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Inspect capture" }));
+  expect(
+    await screen.findByText("The capture is corrupted or truncated."),
+  ).toBeInTheDocument();
+  const call = fetch.mock.calls.find(([url]) =>
+    String(url).endsWith("/upload"),
+  );
+  expect(call?.[1]?.headers).toHaveProperty(
+    "Authorization",
+    `Bearer ${"p".repeat(64)}`,
+  );
+});
+
+it("reports PCAP availability from the backend and keeps upload disabled", async () => {
+  mount("/traffic-analysis/pcap", (input) =>
+    String(input).endsWith("/capabilities")
+      ? reply(
+          {
+            detail: {
+              code: "pcap_disabled",
+              message: "PCAP diagnostics are disabled.",
+            },
+          },
+          503,
+        )
+      : fixtures(input),
+  );
+  fireEvent.change(await screen.findByLabelText("PCAP operator token"), {
+    target: { value: "p".repeat(64) },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Connect to PCAP diagnostics" }),
+  );
+  expect(
+    await screen.findByText("PCAP diagnostics are disabled."),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Inspect capture" })).toBeNull();
 });

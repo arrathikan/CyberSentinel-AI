@@ -132,5 +132,12 @@ timelines, and human-approved response simulation remain planned. See the
 
 The selected model processes prepared CSV flows through one bounded upload.
 The API persists complete batches and the dashboard provides result filtering
-and safe export. Packet extraction and real-time network collection remain
-planned. See the [CSV guide](csv-batch-prediction.md).
+and safe export. See the [CSV guide](csv-batch-prediction.md).
+
+## PCAP Capture Diagnostics (implemented)
+
+Authorized PCAP and PCAPNG uploads produce bounded packet counts and
+pseudonymized flow diagnostics. The trained artifact uses legacy CIC-IDS2017
+features. Capture-based inference remains blocked pending matched PCAP-to-CSV
+reference tests that prove parity for all 78 features. Real-time capture is a
+separate capability. See the [PCAP diagnostics guide](pcap-diagnostics.md).

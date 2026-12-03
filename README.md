@@ -883,11 +883,12 @@ AI-generated reports are decision-support artifacts and should not automatically
 
 Open **Network Traffic Analysis** in the dashboard to choose an input method.
 
-![Network Traffic Analysis showing all four choices and the empty manual form](docs/network-traffic-analysis.jpg)
+![Manual network-flow input in the dashboard](docs/network-traffic-analysis.jpg)
 
 | Method | Workflow |
 | --- | --- |
 | CSV Upload | Connect with the local batch operator token and upload a prepared UTF-8 CSV. View the benign and predicted-attack counts, filter and page through persisted rows, follow linked alerts, and export results. |
+| PCAP File Upload | Inspect an authorized Ethernet PCAP or single-interface PCAPNG. View packet counts and pseudonymized flows, and export the diagnostics. Predictions remain blocked pending feature parity. |
 | Manual Input | Enter the required numbers in the searchable form or paste a complete JSON flow. **Load example flow** fills the form with a labeled CIC-IDS2017 benchmark record when the deployed schema matches. |
 | API Integration | Read the deployed feature schema, inspect a JSON request, run the cURL or Python example, and open FastAPI’s OpenAPI documentation. |
 | Live Monitoring | The backend reports that a collector is unavailable. For future integration, run an authorized collector separately, validate its flow extraction against the model schema, and forward prepared records through an authenticated gateway. |
@@ -999,7 +1000,9 @@ disposable migrated database. The [dashboard test guide](docs/react-dashboard.md
 and [CSV test guide](docs/csv-batch-prediction.md) describe the browser fixtures
 for live end-to-end verification.
 
-Runtime SHAP explanations and direct PCAP ingestion are unavailable. The
+The [PCAP diagnostics guide](docs/pcap-diagnostics.md) explains the compatibility
+decision, capture formats, separate operator token, limits, routes, and tests.
+Runtime SHAP and PCAP-based predictions remain unavailable. The
 [development roadmap](docs/DEVELOPMENT_ROADMAP.md) tracks authenticated analyst
 access, explanation support, and validated live flow collection.
 

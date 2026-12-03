@@ -50,7 +50,7 @@ test("responsive navigation and keyboard access", async ({ page }) => {
   const methods = page.getByRole("navigation", {
     name: "Network input methods",
   });
-  await expect(methods.getByRole("link")).toHaveCount(4);
+  await expect(methods.getByRole("link")).toHaveCount(5);
   const manual = methods.getByRole("link", { name: /Manual Input/ });
   await manual.focus();
   await page.keyboard.press("Enter");

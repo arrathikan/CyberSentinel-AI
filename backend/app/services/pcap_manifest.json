@@ -1,0 +1,32 @@
+{
+  "name": "CyberSentinel Ethernet capture diagnostics",
+  "version": "1.0.0",
+  "formats": [
+    "pcap",
+    "pcapng"
+  ],
+  "diagnostic_units": {
+    "started_at": "UTC",
+    "ended_at": "UTC",
+    "duration_us": "microseconds, truncated to an integer",
+    "forward_packets": "captured packet records",
+    "reverse_packets": "captured packet records",
+    "forward_wire_bytes": "original link-layer bytes as reported by the capture",
+    "reverse_wire_bytes": "original link-layer bytes as reported by the capture"
+  },
+  "flow_configuration": {
+    "direction": "first observed source and destination",
+    "key": "bidirectional IP addresses, transport ports and TCP or UDP",
+    "idle_timeout_seconds": 30,
+    "active_timeout_seconds": 120,
+    "tcp_close": "RST or FIN observed in each direction",
+    "out_of_order": "skip timestamps earlier than the current flow's last packet"
+  },
+  "approved_model_artifacts": [],
+  "approved_model_features": [],
+  "feature_parity": "An exact per-flow comparison against the original CIC-IDS2017 feature extractor and release configuration has not been established.",
+  "diagnostic_reference": {
+    "fixture": "PcapPlusPlus one_tcp_rst.pcap",
+    "result": "Both capture formats match the reference directions, packet counts, frame lengths and 349 microsecond timestamp interval."
+  }
+}

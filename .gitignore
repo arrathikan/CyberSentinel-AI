@@ -56,6 +56,12 @@ htmlcov/
 # Temporary files
 *.tmp
 *.bak
+
+# Packet captures may contain sensitive data. Keep only the public test fixtures.
+*.pcap
+*.pcapng
+!backend/tests/fixtures/pcap/reference.pcap
+!backend/tests/fixtures/pcap/reference.pcapng
 # Frontend browser test artifacts
 frontend/test-results/
 frontend/playwright-report/

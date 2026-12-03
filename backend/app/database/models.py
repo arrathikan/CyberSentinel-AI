@@ -339,3 +339,38 @@ class BatchPredictionRow(Base):
     )
     row_number: Mapped[int] = mapped_column(primary_key=True)
     prediction_id: Mapped[int] = mapped_column(ForeignKey("predictions.id"), unique=True)
+
+
+class PcapAnalysis(Base):
+    __tablename__ = "pcap_analyses"
+    __table_args__ = (
+        CheckConstraint("status = 'incompatible'", name="ck_pcap_analyses_diagnostics_only"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    request_key: Mapped[str] = mapped_column(String(36), unique=True)
+    digest: Mapped[str] = mapped_column(String(64))
+    original_filename: Mapped[str] = mapped_column(String(120))
+    capture_format: Mapped[str] = mapped_column(String(8))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    duration_ms: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(24))
+    extractor_version: Mapped[str] = mapped_column(String(24))
+    compatibility: Mapped[dict[str, Any]] = mapped_column(JSON)
+    packet_counts: Mapped[dict[str, int]] = mapped_column(JSON)
+    extracted_flows: Mapped[int] = mapped_column(Integer)
+    incomplete_flows: Mapped[int] = mapped_column(Integer)
+
+
+class PcapFlow(Base):
+    __tablename__ = "pcap_flows"
+    __table_args__ = (
+        CheckConstraint("protocol IN ('tcp', 'udp')", name="ck_pcap_flow_protocol"),
+    )
+
+    analysis_id: Mapped[int] = mapped_column(
+        ForeignKey("pcap_analyses.id", ondelete="CASCADE"), primary_key=True
+    )
+    flow_number: Mapped[int] = mapped_column(primary_key=True)
+    protocol: Mapped[str] = mapped_column(String(3))
+    diagnostics: Mapped[dict[str, Any]] = mapped_column(JSON)
