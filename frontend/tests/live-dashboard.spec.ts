@@ -32,7 +32,7 @@ test("submits to live XGBoost and follows persisted incident and drift records",
   const inputMethods = page.getByRole("navigation", {
     name: "Network input methods",
   });
-  await expect(inputMethods.getByRole("link")).toHaveCount(4);
+  await expect(inputMethods.getByRole("link")).toHaveCount(5);
   await inputMethods.getByRole("link", { name: /Live Monitoring/ }).click();
   await expect(
     page.getByText("Collector not configured. Live monitoring is unavailable."),

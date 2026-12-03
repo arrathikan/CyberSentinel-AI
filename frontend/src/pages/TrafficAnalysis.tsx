@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Upload } from "lucide-react";
 import {
   api,
+  downloadCsv,
   type Model,
   type Page,
   type PredictionResult,
@@ -199,14 +200,7 @@ function BatchWorkspace({
     gcTime: 0,
     mutationFn: (id: number) =>
       request<Blob>(`${base}/${id}/export`, query, 15_000, "csv"),
-    onSuccess: (blob, id) => {
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `batch-${id}-results.csv`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 0);
-    },
+    onSuccess: (blob, id) => downloadCsv(blob, `batch-${id}-results.csv`),
   });
 
   function acceptFile(selected: File | undefined) {

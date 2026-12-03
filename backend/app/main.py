@@ -7,6 +7,7 @@ Loads the selected machine learning model at startup.
 
 import logging
 import os
+from asyncio import Lock
 from contextlib import asynccontextmanager
 from math import ceil
 from time import monotonic
@@ -22,6 +23,7 @@ from backend.app.api.correlation import CorrelationPolicy
 from backend.app.api.drift import DriftPolicy, router as drift_router
 from backend.app.api.incidents import router as incidents_router
 from backend.app.api.investigations import router as investigations_router
+from backend.app.api.pcap import PcapLimits, router as pcap_router
 from backend.app.api.predictions import router
 from backend.app.api.records import router as records_router
 from backend.app.api.severity import SeverityPolicy
@@ -38,6 +40,8 @@ PREDICTION_POST_PATHS = {
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.batch_limits = BatchLimits.from_environment()
+    app.state.pcap_limits = PcapLimits.from_environment()
+    app.state.pcap_upload = Lock()
     app.state.correlation_policy = CorrelationPolicy.from_environment()
     app.state.drift_policy = DriftPolicy.from_environment()
     app.state.severity_policy = SeverityPolicy.from_environment()
@@ -66,6 +70,7 @@ app = FastAPI(
 
 app.include_router(router)
 app.include_router(batches_router)
+app.include_router(pcap_router)
 app.include_router(records_router)
 app.include_router(incidents_router)
 app.include_router(drift_router)

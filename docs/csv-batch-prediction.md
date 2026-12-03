@@ -27,9 +27,8 @@ training medians and decision threshold, with one vectorized model call.
   are 2 MiB and 1,000 rows. The full multipart envelope is also bounded.
 
 A header starts with feature names such as `Destination Port,Flow Duration`.
-Use the complete deployed header from model info. PCAP files require a
-separate packet-to-flow extraction pipeline. Real-time packet collection
-remains planned.
+Use the complete deployed header from model info. To inspect capture files,
+use the separate [PCAP diagnostics view](pcap-diagnostics.md).
 
 ## Persistence and API
 

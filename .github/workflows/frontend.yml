@@ -3,7 +3,7 @@ name: Dashboard frontend checks
 on:
   pull_request:
   push:
-    branches: [main, feature/multi-input-network-analysis]
+    branches: [main, feature/multi-input-network-analysis, feature/pcap-traffic-analysis]
 
 permissions:
   contents: read
