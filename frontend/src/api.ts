@@ -144,7 +144,10 @@ export async function request<T>(
             503: "The API or its database is unavailable.",
           } as Record<number, string>
         )[response.status] ?? "The API could not complete this request.";
-      if (path.startsWith("/api/v1/monitoring/")) {
+      if (
+        path.startsWith("/api/v1/monitoring/") ||
+        path.startsWith("/api/v1/threat-intelligence/")
+      ) {
         const payload = await response.json().catch(() => null);
         if (typeof payload?.detail === "string" && payload.detail.length <= 240)
           message = payload.detail;

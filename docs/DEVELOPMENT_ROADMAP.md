@@ -111,7 +111,7 @@ metadata requirements, and evaluation methodology.
 The stdio server and client read persisted incidents, alerts, predictions, and
 drift reports through an explicitly configured reader role. See the
 [MCP setup guide](mcp-security-tools.md). Live security logs, investigation
-evidence, stored explanations, and external threat intelligence remain planned.
+evidence and stored explanations remain planned as MCP tool sources.
 
 ## React Security Dashboard (implemented)
 
@@ -151,3 +151,11 @@ and live status through polling. Local verification confirmed the macOS
 capture-permission failure path. Successful capture still requires a permitted
 interface. ML scoring remains gated on trusted 78-feature parity. See the
 [live monitoring guide](live-monitoring.md).
+
+## Threat Intelligence Enrichment (implemented for local analysts)
+
+Analysts can explicitly disclose a verified public IP to AbuseIPDB or GreyNoise
+Community. Normalized observations can be linked to alerts or incidents and
+referenced in new investigation reports. Current model and capture records do
+not provide raw IP or domain identifiers for automatic enrichment. See the
+[threat intelligence guide](threat-intelligence.md).

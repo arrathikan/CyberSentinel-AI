@@ -16,6 +16,8 @@ from backend.app.database.models import (
     Investigation,
     Prediction,
     SecurityAlert,
+    ThreatIntelLink,
+    ThreatIntelObservation,
 )
 from backend.app.services import investigation_service
 from backend.tests.test_prediction_alerts import client_and_engine as prediction_fixture
@@ -276,6 +278,16 @@ def test_postgres_investigation_reads_real_mcp(
                 created_at=datetime.now(timezone.utc),
             )
         )
+        now = datetime.now(timezone.utc)
+        indicator = "1.0.0.1"
+        observation = ThreatIntelObservation(
+            provider="greynoise", indicator=indicator, status="no_record",
+            started_at=now, observed_at=now, expires_at=now + timedelta(minutes=15), signals={},
+        )
+        db.add(observation)
+        db.flush()
+        intel_source = f"urn:cybersentinel:threat-intel:{observation.id}"
+        db.add(ThreatIntelLink(observation_id=observation.id, alert_id=alert_id))
     monkeypatch.setenv(
         "SECURITY_MCP_DATABASE_URL", reader.render_as_string(hide_password=False)
     )
@@ -291,6 +303,13 @@ def test_postgres_investigation_reads_real_mcp(
     assert payload["status"] == "completed_with_gaps"
     assert payload["report"]["alerts"][0]["alert"]["id"] == alert_id
     assert payload["report"]["prediction_sample"]["model_name"] == "Synthetic fixture"
+    assert intel_source in payload["report"]["source_references"]
+    finding = next(
+        finding for finding in payload["report"]["findings"]
+        if intel_source in finding["source_references"]
+    )
+    assert "GreyNoise Community lookup returned no matching record" in finding["statement"]
+    assert indicator not in response.text
     assert (
         f"urn:cybersentinel:alert:{alert_id}" in payload["report"]["source_references"]
     )
