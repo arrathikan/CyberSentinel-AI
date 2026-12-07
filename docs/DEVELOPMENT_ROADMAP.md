@@ -155,7 +155,9 @@ interface. ML scoring remains gated on trusted 78-feature parity. See the
 ## Threat Intelligence Enrichment (implemented for local analysts)
 
 Analysts can explicitly disclose a verified public IP to AbuseIPDB or GreyNoise
-Community. Normalized observations can be linked to alerts or incidents and
-referenced in new investigation reports. Current model and capture records do
-not provide raw IP or domain identifiers for automatic enrichment. See the
+Community. VirusTotal supports approved public domains and public IPs with
+separate authorization for scanning and public dataset inclusion. Normalized
+observations can be linked to alerts or incidents and read by authorized
+MCP and LangGraph workflows. Current model and capture records do not provide
+raw indicators for automatic enrichment. See the
 [threat intelligence guide](threat-intelligence.md).

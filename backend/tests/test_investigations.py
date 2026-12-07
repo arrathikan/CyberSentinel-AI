@@ -16,6 +16,7 @@ from backend.app.database.models import (
     Investigation,
     Prediction,
     SecurityAlert,
+    ThreatIndicator,
     ThreatIntelLink,
     ThreatIntelObservation,
 )
@@ -281,8 +282,13 @@ def test_postgres_investigation_reads_real_mcp(
         now = datetime.now(timezone.utc)
         indicator = "1.0.0.1"
         observation = ThreatIntelObservation(
-            provider="greynoise", indicator=indicator, status="no_record",
-            started_at=now, observed_at=now, expires_at=now + timedelta(minutes=15), signals={},
+            provider="greynoise",
+            indicator=ThreatIndicator(value=indicator, kind="ipv4", created_at=now),
+            status="no_record",
+            started_at=now,
+            observed_at=now,
+            expires_at=now + timedelta(minutes=15),
+            signals={},
         )
         db.add(observation)
         db.flush()
@@ -291,7 +297,7 @@ def test_postgres_investigation_reads_real_mcp(
     monkeypatch.setenv(
         "SECURITY_MCP_DATABASE_URL", reader.render_as_string(hide_password=False)
     )
-    monkeypatch.setenv("SECURITY_MCP_SCOPES", "")
+    monkeypatch.setenv("SECURITY_MCP_SCOPES", "threat_intelligence")
     token = "c" * 64
     monkeypatch.setenv("INVESTIGATION_ADMIN_TOKEN", token)
     headers = {"Authorization": f"Bearer {token}", "Idempotency-Key": str(uuid4())}
@@ -305,10 +311,13 @@ def test_postgres_investigation_reads_real_mcp(
     assert payload["report"]["prediction_sample"]["model_name"] == "Synthetic fixture"
     assert intel_source in payload["report"]["source_references"]
     finding = next(
-        finding for finding in payload["report"]["findings"]
+        finding
+        for finding in payload["report"]["findings"]
         if intel_source in finding["source_references"]
     )
-    assert "GreyNoise Community lookup returned no matching record" in finding["statement"]
+    assert (
+        "GreyNoise Community lookup returned no matching record" in finding["statement"]
+    )
     assert indicator not in response.text
     assert (
         f"urn:cybersentinel:alert:{alert_id}" in payload["report"]["source_references"]
@@ -317,3 +326,23 @@ def test_postgres_investigation_reads_real_mcp(
     with Session(engine) as db:
         assert db.get(SecurityAlert, alert_id).status == "open"
         assert db.get(Incident, incident_id).status == "open"
+
+
+def test_unavailable_reputation_does_not_abort_the_graph():
+    call = fixture_tool(12)
+
+    async def without_reputation(name, arguments):
+        if name == "get_incident_threat_intelligence":
+            assert arguments == {"incident_id": 12, "limit": 10}
+            return {"status": "unavailable"}
+        return await call(name, arguments)
+
+    graph = compile_investigation_graph(
+        without_reputation, lambda _: None, review_reputation=True
+    )
+    result = asyncio.run(graph.ainvoke({"investigation_id": 1, "incident_id": 12}))
+    assert "report" in result
+    assert (
+        "Associated reputation observations are unavailable."
+        in result["report"]["missing_evidence"]
+    )

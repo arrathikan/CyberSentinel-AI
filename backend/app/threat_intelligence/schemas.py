@@ -1,7 +1,6 @@
-"""Normalized public-IP lookup requests and provider evidence."""
+"""Normalized public indicator requests and provider evidence."""
 
-import ipaddress
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import (
     AwareDatetime,
@@ -12,7 +11,12 @@ from pydantic import (
     field_validator,
 )
 
-ProviderName = Literal["abuseipdb", "greynoise"]
+from backend.app.threat_intelligence.indicator_validation import (
+    IndicatorKind,
+    normalize_indicator,
+)
+
+ProviderName = Literal["abuseipdb", "greynoise", "virustotal"]
 Outcome = Literal[
     "found",
     "no_record",
@@ -21,52 +25,6 @@ Outcome = Literal[
     "unavailable",
     "invalid_response",
 ]
-IPV6_UNICAST = ipaddress.ip_network("2000::/3")
-IPV6_EXCLUDED = tuple(
-    map(
-        ipaddress.ip_network,
-        (
-            "2001::/32",
-            "2002::/16",
-            "3fff::/20",
-        ),
-    )
-)
-IPV4_EXCLUDED = tuple(
-    map(
-        ipaddress.ip_network,
-        (
-            "192.0.0.0/24",
-            "192.88.99.0/24",
-        ),
-    )
-)
-
-
-def public_ip(value: str) -> str:
-    try:
-        address = ipaddress.ip_address(value.strip())
-    except ValueError:
-        raise ValueError("Enter one public IPv4 or IPv6 address.") from None
-    if (
-        not address.is_global
-        or address.is_multicast
-        or address.is_reserved
-        or getattr(address, "scope_id", None)
-        or (
-            address.version == 4
-            and any(address in network for network in IPV4_EXCLUDED)
-        )
-        or (
-            address.version == 6
-            and (
-                address not in IPV6_UNICAST
-                or any(address in network for network in IPV6_EXCLUDED)
-            )
-        )
-    ):
-        raise ValueError("Private, special-use, and embedded addresses cannot be sent.")
-    return str(address)
 
 
 class Context(BaseModel):
@@ -76,18 +34,37 @@ class Context(BaseModel):
     id: int = Field(strict=True, ge=1, le=2147483647)
 
 
-class Lookup(BaseModel):
+class IndicatorLookup(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    indicator: str = Field(max_length=64)
-    provider: ProviderName
+    indicator: str = Field(max_length=254)
     authorize_external_lookup: StrictBool
+    authorize_publication: StrictBool = False
     context: Context | None = None
 
     @field_validator("indicator")
     @classmethod
-    def normalize_indicator(cls, value):
-        return public_ip(value)
+    def normalize_value(cls, value):
+        return normalize_indicator(value)[0]
+
+    @property
+    def indicator_kind(self) -> IndicatorKind:
+        return normalize_indicator(self.indicator)[1]
+
+
+class Lookup(IndicatorLookup):
+    provider: ProviderName
+
+
+class MultiLookup(IndicatorLookup):
+    providers: list[ProviderName] = Field(min_length=2, max_length=3)
+
+    @field_validator("providers")
+    @classmethod
+    def unique_providers(cls, value):
+        if len(value) != len(set(value)):
+            raise ValueError("Select each provider once.")
+        return value
 
 
 class Signals(BaseModel):
@@ -97,6 +74,16 @@ class Signals(BaseModel):
     classification: Literal["benign", "unknown", "malicious"] | None = None
     noise: bool | None = None
     riot: bool | None = None
+    distinct_reporters: int | None = Field(default=None, ge=0)
+    country_code: str | None = None
+    isp: str | None = None
+    usage_type: str | None = None
+    reputation: int | None = None
+    analysis_stats: (
+        dict[str, Annotated[int, Field(strict=True, ge=0, le=2147483647)]] | None
+    ) = None
+    categories: dict[str, str] | None = None
+    provider_observed_at: AwareDatetime | None = None
 
 
 class Result(BaseModel):
@@ -107,8 +94,12 @@ class Result(BaseModel):
 
 class Evidence(BaseModel):
     id: int
+    indicator_id: int
     provider: ProviderName
     indicator: str
+    indicator_type: IndicatorKind
+    provider_reference: str | None = None
+    source_reference: str
     status: Literal["found", "no_record"]
     signals: Signals
     observed_at: AwareDatetime
@@ -120,3 +111,29 @@ class LookupResponse(BaseModel):
     evidence: Evidence | None = None
     cached: bool = False
     retry_after: int | None = None
+
+
+class SourceOutcome(BaseModel):
+    provider: ProviderName
+    result: LookupResponse
+    detail: str | None = None
+
+
+class Enrichment(BaseModel):
+    indicator: str
+    indicator_type: IndicatorKind
+    status: Literal["completed", "partial", "unavailable"]
+    sources: list[SourceOutcome]
+
+
+class IncidentReputation(BaseModel):
+    incident_id: int
+    items: list[Evidence] = Field(max_length=50)
+    total: int
+    limit: int
+    offset: int
+
+
+class ReputationHistory(BaseModel):
+    status: Literal["found", "no_record"]
+    items: list[Evidence] = Field(max_length=10)

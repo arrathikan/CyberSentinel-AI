@@ -119,7 +119,7 @@ async def handle_validation_error(request: Request, exc: RequestValidationError)
     if request.url.path.startswith("/api/v1/threat-intelligence"):
         return JSONResponse(
             status_code=422,
-            content={"detail": "Supply an authorized public IP lookup or valid record parameters."},
+            content={"detail": "Enter one valid public IP or domain and supply valid lookup parameters."},
         )
     if request.url.path in {"/api/v1/predict", "/api/v1/predict/manual"}:
         # Validation errors can otherwise echo submitted network identifiers.

@@ -13,14 +13,12 @@ from sqlalchemy.orm import Session
 
 from backend.app.agents.graph import (
     STEP_LIMIT,
-    Finding,
     InvestigationReport,
     compile_investigation_graph,
 )
 from backend.app.api.correlation import utc
 from backend.app.database.models import Incident, Investigation
 from backend.app.mcp_client.security_client import call_tool, connect_security_tools
-from backend.app.threat_intelligence.service import incident_evidence
 
 DEADLINE_SECONDS = 24
 LEASE = timedelta(minutes=2)
@@ -88,8 +86,14 @@ def claim(db: Session, incident_id: int, key: UUID) -> tuple[int, bool]:
 
 
 async def execute(run_id: int, incident_id: int, on_stage):
+    scopes = {
+        scope.strip() for scope in os.getenv("SECURITY_MCP_SCOPES", "").split(",")
+    }
+    review_reputation = "threat_intelligence" in scopes
     environment = {
-        "SECURITY_MCP_SCOPES": "incidents",
+        "SECURITY_MCP_SCOPES": "incidents,threat_intelligence"
+        if review_reputation
+        else "incidents",
         "SECURITY_MCP_DATABASE_URL": os.getenv("SECURITY_MCP_DATABASE_URL", ""),
     }
     async with asyncio.timeout(DEADLINE_SECONDS):
@@ -98,7 +102,9 @@ async def execute(run_id: int, incident_id: int, on_stage):
             async def read(name, arguments):
                 return await call_tool(client, name, arguments)
 
-            graph = compile_investigation_graph(read, on_stage)
+            graph = compile_investigation_graph(
+                read, on_stage, review_reputation=review_reputation
+            )
             with tracing_context(enabled=False):
                 return await graph.ainvoke(
                     {"investigation_id": run_id, "incident_id": incident_id},
@@ -137,10 +143,6 @@ def run_investigation(db: Session, run_id: int, incident_id: int) -> None:
         run = db.get(Investigation, run_id, with_for_update=True)
         if run is None or run.status != "running":
             return
-        if report:
-            for statement, reference in incident_evidence(db, incident_id):
-                report.findings.append(Finding(statement=statement, source_references=[reference]))
-                report.source_references.append(reference)
         run.status = report.status if report else "failed"
         run.report = report.model_dump(mode="json") if report else None
         run.failure = failure

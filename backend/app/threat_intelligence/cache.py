@@ -4,12 +4,15 @@ from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException
 from sqlalchemy import delete, func, or_, select, text
+from sqlalchemy.orm import joinedload
 
 from backend.app.api.correlation import utc
+from backend.app.api.records import Page
 from backend.app.database.models import (
     Incident,
     IncidentAlert,
     SecurityAlert,
+    ThreatIndicator,
     ThreatIntelLink,
     ThreatIntelObservation,
 )
@@ -55,10 +58,22 @@ def attach(db, row, context):
 
 
 def evidence(row):
+    indicator = row.indicator
+    if row.provider == "virustotal":
+        path = "domain" if indicator.kind == "domain" else "ip-address"
+        reference = f"https://www.virustotal.com/gui/{path}/{indicator.value}"
+    elif row.provider == "abuseipdb":
+        reference = f"https://www.abuseipdb.com/check/{indicator.value}"
+    else:
+        reference = f"https://viz.greynoise.io/ip/{indicator.value}"
     return Evidence(
         id=row.id,
+        indicator_id=indicator.id,
         provider=row.provider,
-        indicator=row.indicator,
+        indicator=indicator.value,
+        indicator_type=indicator.kind,
+        provider_reference=reference,
+        source_reference=f"urn:cybersentinel:threat-intel:{row.id}",
         status=row.status,
         signals=row.signals,
         observed_at=utc(row.observed_at),
@@ -66,7 +81,26 @@ def evidence(row):
     )
 
 
-def reserve(db, provider, payload):
+def provider_rows(provider):
+    return select(ThreatIntelObservation).where(
+        ThreatIntelObservation.provider == provider.name
+    )
+
+
+def provider_cooldown(db, provider, now):
+    row = db.scalar(
+        provider_rows(provider)
+        .where(
+            ThreatIntelObservation.status == "rate_limited",
+            ThreatIntelObservation.expires_at > now,
+        )
+        .order_by(ThreatIntelObservation.expires_at.desc())
+        .limit(1)
+    )
+    return max(1, int((utc(row.expires_at) - now).total_seconds())) if row else None
+
+
+def reserve(db, provider, payload, budget, burst):
     now = datetime.now(UTC)
     with db.begin():
         lock(db)
@@ -77,12 +111,21 @@ def reserve(db, provider, payload):
             ),
             execution_options={"synchronize_session": False},
         )
-        provider_rows = select(ThreatIntelObservation).where(
-            ThreatIntelObservation.provider == provider.name
+        db.execute(
+            delete(ThreatIndicator).where(
+                ~select(ThreatIntelObservation.id)
+                .where(ThreatIntelObservation.indicator_id == ThreatIndicator.id)
+                .exists()
+            ),
+            execution_options={"synchronize_session": False},
+        )
+        rows = provider_rows(provider)
+        indicator_id = db.scalar(
+            select(ThreatIndicator.id).where(ThreatIndicator.value == payload.indicator)
         )
         fresh = db.scalar(
-            provider_rows.where(
-                ThreatIntelObservation.indicator == payload.indicator,
+            rows.where(
+                ThreatIntelObservation.indicator_id == indicator_id,
                 ThreatIntelObservation.status.in_(SUCCESS),
                 ThreatIntelObservation.expires_at > now,
             )
@@ -95,20 +138,12 @@ def reserve(db, provider, payload):
                 status=fresh.status, evidence=evidence(fresh), cached=True
             )
 
-        cooldown = db.scalar(
-            provider_rows.where(
-                ThreatIntelObservation.status == "rate_limited",
-                ThreatIntelObservation.expires_at > now,
-            )
-            .order_by(ThreatIntelObservation.expires_at.desc())
-            .limit(1)
-        )
-        if cooldown is not None:
-            retry = max(1, int((utc(cooldown.expires_at) - now).total_seconds()))
+        retry = provider_cooldown(db, provider, now)
+        if retry is not None:
             return LookupResponse(status="rate_limited", retry_after=retry)
 
         pending = db.scalar(
-            provider_rows.where(
+            rows.where(
                 ThreatIntelObservation.status == "pending",
                 ThreatIntelObservation.expires_at > now,
             ).limit(1)
@@ -120,29 +155,26 @@ def reserve(db, provider, payload):
         if (
             db.scalar(
                 select(func.count()).select_from(
-                    provider_rows.where(
-                        ThreatIntelObservation.started_at >= window
-                    ).subquery()
+                    rows.where(ThreatIntelObservation.started_at >= window).subquery()
                 )
             )
-            >= provider.budget
+            >= budget
         ):
             return LookupResponse(status="rate_limited")
         if (
             db.scalar(
                 select(func.count()).select_from(
-                    provider_rows.where(
+                    rows.where(
                         ThreatIntelObservation.started_at >= now - timedelta(minutes=1)
                     ).subquery()
                 )
             )
-            >= 4
+            >= burst
         ):
             return LookupResponse(status="rate_limited", retry_after=60)
 
         row = ThreatIntelObservation(
             provider=provider.name,
-            indicator="",
             status="pending",
             started_at=now,
             expires_at=now + PENDING_LEASE,
@@ -153,7 +185,7 @@ def reserve(db, provider, payload):
         return row.id
 
 
-def publish(db, reservation, result, payload):
+def publish(db, reservation, result, payload, cache_seconds):
     now = datetime.now(UTC)
     with db.begin():
         lock(db)
@@ -163,11 +195,20 @@ def publish(db, reservation, result, payload):
         row.status = result.status
         row.observed_at = now
         if result.status in SUCCESS:
-            row.indicator = payload.indicator
-            row.signals = result.signals.model_dump(exclude_none=True)
-            row.expires_at = now + timedelta(
-                hours=1 if result.status == "found" else 0.25
+            indicator = db.scalar(
+                select(ThreatIndicator).where(
+                    ThreatIndicator.value == payload.indicator
+                )
             )
+            if indicator is None:
+                indicator = ThreatIndicator(
+                    value=payload.indicator, kind=payload.indicator_kind, created_at=now
+                )
+                db.add(indicator)
+                db.flush()
+            row.indicator = indicator
+            row.signals = result.signals.model_dump(mode="json", exclude_none=True)
+            row.expires_at = now + timedelta(seconds=cache_seconds)
             validate_context(db, payload.context)
             attach(db, row, payload.context)
             return LookupResponse(status=result.status, evidence=evidence(row))
@@ -197,3 +238,18 @@ def observations(context=None):
             )
         )
     return query.where(ThreatIntelObservation.id.in_(link))
+
+
+def evidence_page(db, query, limit, offset):
+    rows = db.scalars(
+        query.options(joinedload(ThreatIntelObservation.indicator))
+        .order_by(ThreatIntelObservation.id.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    return Page[Evidence](
+        items=[evidence(row) for row in rows],
+        total=db.scalar(select(func.count()).select_from(query.subquery())),
+        limit=limit,
+        offset=offset,
+    )

@@ -57,7 +57,7 @@ test("analyst authorizes an incident lookup and sees saved evidence", async ({
       },
     });
   });
-  await page.route(base + "/lookups", async (route) => {
+  await page.route(base + "/lookup", async (route) => {
     expect(route.request().postDataJSON()).toEqual({
       indicator: observation.indicator,
       provider: "abuseipdb",
@@ -81,14 +81,14 @@ test("analyst authorizes an incident lookup and sees saved evidence", async ({
     .getByRole("combobox", { name: "Provider", exact: true })
     .selectOption("abuseipdb");
   await page
-    .getByLabel("Public IP address", { exact: true })
+    .getByLabel("Public IP address or domain", { exact: true })
     .fill(observation.indicator);
-  await page.getByRole("button", { name: "Look up public IP" }).click();
+  await page.getByRole("button", { name: "Look up indicator" }).click();
   expect(submitted).toBe(false);
 
   const approval = page.getByRole("checkbox", { name: /authorize sending/ });
   await approval.check();
-  await page.getByRole("button", { name: "Look up public IP" }).click();
+  await page.getByRole("button", { name: "Look up indicator" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: /Provider observation saved/ }),
   ).toBeVisible();
@@ -116,7 +116,7 @@ test("unavailable access explains the failure", async ({ page }) => {
   await expect(
     page.getByText("Threat intelligence is disabled."),
   ).toBeVisible();
-  await expect(page.getByLabel("Public IP address")).toHaveCount(0);
+  await expect(page.getByLabel("Public IP address or domain")).toHaveCount(0);
 });
 
 test("local dashboard connects without sending an indicator", async ({
@@ -134,5 +134,43 @@ test("local dashboard connects without sending an indicator", async ({
   ).toBeVisible();
   await expect(
     page.getByText("No reputation observations have been saved for this view."),
+  ).toBeVisible();
+});
+
+test("VirusTotal domain evidence survives a dashboard reload through FastAPI", async ({
+  page,
+}) => {
+  const tokenPath = process.env.DASHBOARD_THREAT_INTEL_FIXTURE_TOKEN_FILE;
+  test.skip(
+    !tokenPath,
+    "Requires the isolated PostgreSQL and FastAPI stack with a mocked VirusTotal response",
+  );
+  const credential = readFileSync(tokenPath!, "utf8").trim();
+  await page.goto("/threat-intelligence");
+  await connect(page, credential);
+  await page
+    .getByRole("combobox", { name: "Provider", exact: true })
+    .selectOption("virustotal");
+  await page.getByLabel("Public IP address or domain").fill("WWW.IANA.ORG.");
+  await page.getByRole("checkbox", { name: /authorize sending/ }).check();
+  const request = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/v1/threat-intelligence/lookup") &&
+      response.request().method() === "POST",
+  );
+  await page.getByRole("checkbox", { name: /public dataset/ }).check();
+  await page.getByRole("button", { name: "Look up indicator" }).click();
+  expect((await request).status()).toBe(200);
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: /observation saved|cached observation/ }),
+  ).toBeVisible();
+  await page.reload();
+  await connect(page, credential);
+  const table = page.getByRole("region", { name: "Reputation observations" });
+  await expect(table.getByRole("cell", { name: "www.iana.org" })).toBeVisible();
+  await expect(
+    table.getByRole("cell", { name: /Detections 0 malicious, 1 suspicious/ }),
   ).toBeVisible();
 });

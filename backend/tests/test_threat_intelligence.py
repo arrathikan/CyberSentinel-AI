@@ -19,7 +19,10 @@ from backend.app.database.models import (
 from backend.app.main import app
 from backend.app.threat_intelligence.providers.reputation import PROVIDERS
 from backend.app.threat_intelligence.schemas import Result, Signals
-from backend.app.threat_intelligence.service import incident_evidence
+from backend.app.threat_intelligence.service import (
+    incident_reputation,
+    reputation_statement,
+)
 from backend.tests.test_investigations import seed_incident
 from backend.tests.test_prediction_alerts import client_and_engine as prediction_fixture
 
@@ -46,6 +49,9 @@ def authorized(monkeypatch):
     monkeypatch.setenv("ABUSEIPDB_API_KEY", "fixture-only")
     monkeypatch.delenv("GREYNOISE_API_KEY", raising=False)
     monkeypatch.delenv("THREAT_INTEL_DENY_CIDRS", raising=False)
+    monkeypatch.delenv("THREAT_INTEL_PUBLIC_DOMAINS", raising=False)
+    monkeypatch.delenv("VIRUSTOTAL_API_KEY", raising=False)
+    monkeypatch.delenv("VIRUSTOTAL_ALLOW_PUBLICATION", raising=False)
 
 
 @pytest.fixture
@@ -79,6 +85,11 @@ def test_official_abuseipdb_request_and_response():
             "ipAddress": IP,
             "abuseConfidenceScore": 37,
             "totalReports": 6,
+            "numDistinctUsers": 4,
+            "lastReportedAt": "2026-11-17T08:24:00+00:00",
+            "countryCode": "US",
+            "isp": "Fixture network",
+            "usageType": "Data Center/Web Hosting/Transit",
             "domain": "discarded.example",
             "isPublic": True,
         }
@@ -87,9 +98,18 @@ def test_official_abuseipdb_request_and_response():
     result = asyncio.run(
         PROVIDERS["abuseipdb"].lookup(IP, "fixture-only", httpx.MockTransport(respond))
     )
-    assert result.model_dump(exclude_none=True) == {
+    assert result.model_dump(mode="json", exclude_none=True) == {
         "status": "found",
-        "signals": {"score": 37, "reports": 6, "report_window_days": 30},
+        "signals": {
+            "score": 37,
+            "reports": 6,
+            "report_window_days": 30,
+            "distinct_reporters": 4,
+            "provider_observed_at": "2026-11-17T08:24:00Z",
+            "country_code": "US",
+            "isp": "Fixture network",
+            "usage_type": "Data Center/Web Hosting/Transit",
+        },
     }
 
 
@@ -156,7 +176,7 @@ def test_credentials_locality_and_size(local_client, authorized, monkeypatch):
     assert response.json()["providers"][0]["configured"]
     assert "fixture-only" not in response.text
     assert (
-        client.post(API + "/lookups", headers=HEADERS, content=b"x" * 2049).status_code
+        client.post(API + "/lookups", headers=HEADERS, content=b"x" * 4097).status_code
         == 413
     )
 
@@ -301,9 +321,12 @@ def test_persistence_cache_and_context_inheritance(
     )
 
     with Session(engine) as db, db.begin():
-        evidence = list(incident_evidence(db, incident_id))
+        evidence = incident_reputation(db, incident_id).items
         assert len(evidence) == 1
-        statement, source = evidence[0]
+        statement, source = (
+            reputation_statement(evidence[0]),
+            evidence[0].source_reference,
+        )
         assert source == f"urn:cybersentinel:threat-intel:{observation_id}"
         assert IP not in statement and "37/100" in statement
         assert (
@@ -335,7 +358,7 @@ def test_persistence_cache_and_context_inheritance(
         assert (
             db.scalar(
                 select(ThreatIntelObservation).where(
-                    ThreatIntelObservation.indicator == IP,
+                    ThreatIntelObservation.indicator.has(value=IP),
                     ThreatIntelObservation.provider == "abuseipdb",
                 )
             )
@@ -377,5 +400,218 @@ def test_provider_cooldown_and_failure_privacy(local_client, authorized, monkeyp
             .limit(1)
         )
         assert (
-            row.status == "rate_limited" and row.indicator == "" and row.signals == {}
+            row.status == "rate_limited"
+            and row.indicator_id is None
+            and row.signals == {}
         )
+
+
+@pytest.mark.parametrize(
+    ("value", "normalized", "kind"),
+    [
+        (" 8.8.4.4 ", "8.8.4.4", "ipv4"),
+        ("2606:4700:4700:0::1111", "2606:4700:4700::1111", "ipv6"),
+        (" WWW.IANA.ORG. ", "www.iana.org", "domain"),
+        ("xn--bcher-kva.de", "xn--bcher-kva.de", "domain"),
+    ],
+)
+def test_indicator_validation(value, normalized, kind):
+    from backend.app.threat_intelligence.indicator_validation import normalize_indicator
+
+    assert normalize_indicator(value) == (normalized, kind)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "http://www.iana.org",
+        "www.iana.org:443",
+        "a@www.iana.org",
+        "*.iana.org",
+        "www..iana.org",
+        "-www.iana.org",
+        "internal",
+        "dev.internal",
+        "a.example.org",
+        "dev.onion",
+        "foo.localhost",
+        "www.iana.org..",
+        "127.0.0.1.",
+        "::1",
+        "10.3.4.5",
+        "www.iana.org/new",
+    ],
+)
+def test_invalid_or_special_domains(value):
+    from backend.app.threat_intelligence.indicator_validation import normalize_indicator
+
+    with pytest.raises(ValueError):
+        normalize_indicator(value)
+
+
+@pytest.mark.parametrize(
+    ("indicator", "kind", "path"),
+    [
+        (
+            "2606:4700:4700::1111",
+            "ip_address",
+            "/api/v3/ip_addresses/2606%3A4700%3A4700%3A%3A1111",
+        ),
+        ("www.iana.org", "domain", "/api/v3/domains/www.iana.org"),
+    ],
+)
+def test_official_virustotal_fields(indicator, kind, path):
+    def respond(request):
+        assert request.url.host == "www.virustotal.com"
+        assert request.url.scheme == "https" and request.method == "GET"
+        assert request.url.raw_path.decode() == path
+        assert request.headers["x-apikey"] == "fixture-only"
+        body = {
+            "data": {
+                "type": kind,
+                "id": indicator,
+                "attributes": {
+                    "last_analysis_stats": {
+                        "malicious": 3,
+                        "suspicious": 1,
+                        "undetected": 81,
+                    },
+                    "reputation": -2,
+                    "categories": {"Fixture provider": "miscellaneous"},
+                    "last_analysis_date": 1800000000,
+                    "last_analysis_results": {"omitted": "untrusted text"},
+                },
+            }
+        }
+        return httpx.Response(200, stream=Bytes(json.dumps(body).encode()))
+
+    result = asyncio.run(
+        PROVIDERS["virustotal"].lookup(
+            indicator, "fixture-only", httpx.MockTransport(respond)
+        )
+    )
+    assert result.status == "found"
+    assert result.signals.reputation == -2
+    assert result.signals.analysis_stats == {
+        "malicious": 3,
+        "suspicious": 1,
+        "undetected": 81,
+    }
+    assert result.signals.provider_observed_at == datetime.fromtimestamp(
+        1800000000, UTC
+    )
+    assert "untrusted text" not in result.model_dump_json()
+
+
+def test_domain_opt_ins_persistence_and_cache_expiry(
+    local_client, authorized, monkeypatch
+):
+    client, engine = local_client
+    calls = []
+    original = PROVIDERS["virustotal"].lookup
+
+    async def lookup(indicator, key):
+        def reply(request):
+            calls.append(request.url.path)
+            contents = {
+                "data": {
+                    "id": indicator,
+                    "type": "domain",
+                    "attributes": {
+                        "last_analysis_stats": {"malicious": 0},
+                        "last_analysis_date": 1800000000,
+                    },
+                }
+            }
+            return httpx.Response(200, stream=Bytes(json.dumps(contents).encode()))
+
+        return await original(indicator, key, httpx.MockTransport(reply))
+
+    monkeypatch.setattr(PROVIDERS["virustotal"], "lookup", lookup)
+    monkeypatch.setenv("VIRUSTOTAL_API_KEY", "fixture-only")
+    monkeypatch.setenv("VIRUSTOTAL_ACCOUNT_MODE", "research")
+    monkeypatch.setenv("THREAT_INTEL_CACHE_SECONDS", "120")
+    incident_id = seed_incident(engine)
+    payload = {
+        **PAYLOAD,
+        "indicator": " WWW.IANA.ORG. ",
+        "provider": "virustotal",
+        "context": {"kind": "incident", "id": incident_id},
+        "authorize_publication": True,
+    }
+
+    def submit(**changes):
+        return client.post(
+            API + "/lookup", json={**payload, **changes}, headers=HEADERS
+        )
+
+    assert submit().status_code == 422
+    monkeypatch.setenv("THREAT_INTEL_PUBLIC_DOMAINS", "www.iana.org")
+    assert submit().status_code == 503
+    monkeypatch.setenv("VIRUSTOTAL_ALLOW_PUBLICATION", "true")
+    assert submit(authorize_publication=False).status_code == 422
+    assert not calls
+    found = submit().json()["evidence"]
+    assert found["indicator"] == "www.iana.org" and found["indicator_type"] == "domain"
+    assert found["signals"]["analysis_stats"] == {"malicious": 0}
+    assert (
+        found["provider_reference"]
+        == "https://www.virustotal.com/gui/domain/www.iana.org"
+    )
+    assert datetime.fromisoformat(found["expires_at"]) - datetime.fromisoformat(
+        found["observed_at"]
+    ) == timedelta(seconds=120)
+    assert submit().json()["cached"]
+    assert calls == ["/api/v3/domains/www.iana.org"]
+
+    with Session(engine) as db, db.begin():
+        db.get(ThreatIntelObservation, found["id"]).expires_at = datetime.now(
+            UTC
+        ) - timedelta(seconds=1)
+    refreshed = submit().json()["evidence"]
+    assert (
+        refreshed["id"] != found["id"]
+        and refreshed["indicator_id"] == found["indicator_id"]
+    )
+    observations = client.get(
+        API + f"/indicators/{found['indicator_id']}", headers=HEADERS
+    ).json()
+    assert [item["id"] for item in observations["items"]] == [
+        refreshed["id"],
+        found["id"],
+    ]
+    incident_history = client.get(
+        API + f"/incidents/{incident_id}", headers=HEADERS
+    ).json()
+    assert incident_history["items"] == observations["items"]
+
+
+def test_multi_provider_partial_results(local_client, authorized, monkeypatch):
+    client, _ = local_client
+
+    async def lookup(indicator, key):
+        assert indicator == "8.26.56.26"
+        return Result(status="found", signals=Signals(score=19))
+
+    monkeypatch.setattr(PROVIDERS["abuseipdb"], "lookup", lookup)
+    response = client.post(
+        API + "/lookup",
+        headers=HEADERS,
+        json={
+            "indicator": "8.26.56.26",
+            "providers": ["abuseipdb", "virustotal"],
+            "authorize_external_lookup": True,
+            "authorize_publication": True,
+        },
+    )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["status"] == "partial"
+    assert [
+        (entry["provider"], entry["result"]["status"]) for entry in result["sources"]
+    ] == [
+        ("abuseipdb", "found"),
+        ("virustotal", "unavailable"),
+    ]
+    assert result["sources"][0]["result"]["evidence"]["signals"]["score"] == 19
+    assert result["sources"][1]["result"]["evidence"] is None

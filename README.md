@@ -627,7 +627,7 @@ The roadmap is organized into core development and advanced platform capabilitie
 | Multi-input selection interface | Verification required |
 | PCAP file analysis | Verification required |
 | Live network monitoring | Passive diagnostics implemented. Successful live capture and ML scoring still need verification. |
-| External threat intelligence | Analyst-authorized public IP reputation and linked investigation evidence. See the [threat intelligence setup guide](docs/threat-intelligence.md). |
+| External threat intelligence | Analyst-authorized public IP and domain reputation with linked investigation evidence. See the [threat intelligence setup guide](docs/threat-intelligence.md). |
 | Security knowledge graph | Planned |
 | Human-approved response simulation | Planned |
 | Production deployment and hardening | Planned |

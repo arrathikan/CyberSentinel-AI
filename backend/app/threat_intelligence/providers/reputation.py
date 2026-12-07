@@ -3,9 +3,10 @@
 import ipaddress
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 
 from backend.app.threat_intelligence.providers.base import Provider, get
+from backend.app.threat_intelligence.providers.virustotal import VirusTotal
 from backend.app.threat_intelligence.schemas import Result, Signals
 
 
@@ -13,6 +14,11 @@ class AbuseData(BaseModel):
     ipAddress: str
     abuseConfidenceScore: int = Field(strict=True, ge=0, le=100)
     totalReports: int = Field(strict=True, ge=0, le=2147483647)
+    numDistinctUsers: int | None = Field(default=None, strict=True, ge=0, le=2147483647)
+    lastReportedAt: AwareDatetime | None = None
+    countryCode: str | None = Field(default=None, pattern=r"^[A-Z]{2}$")
+    isp: str | None = Field(default=None, max_length=200)
+    usageType: str | None = Field(default=None, max_length=100)
 
 
 class GreyObservation(BaseModel):
@@ -55,6 +61,13 @@ class AbuseIPDB(Provider):
                 score=parsed.abuseConfidenceScore,
                 reports=parsed.totalReports,
                 report_window_days=self.report_window_days,
+                distinct_reporters=parsed.numDistinctUsers,
+                country_code=parsed.countryCode,
+                isp=parsed.isp if parsed.isp and parsed.isp.isprintable() else None,
+                usage_type=parsed.usageType
+                if parsed.usageType and parsed.usageType.isprintable()
+                else None,
+                provider_observed_at=parsed.lastReportedAt,
             ),
         )
 
@@ -91,4 +104,6 @@ class GreyNoise(Provider):
         return Result(status="no_record")
 
 
-PROVIDERS = {provider.name: provider for provider in (AbuseIPDB(), GreyNoise())}
+PROVIDERS = {
+    provider.name: provider for provider in (AbuseIPDB(), GreyNoise(), VirusTotal())
+}

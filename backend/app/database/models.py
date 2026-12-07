@@ -397,16 +397,28 @@ class MonitoringSession(Base):
     activity: Mapped[list] = mapped_column(JSON)
 
 
+class ThreatIndicator(Base):
+    __tablename__ = "threat_indicators"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    value: Mapped[str] = mapped_column(String(253), unique=True)
+    kind: Mapped[str] = mapped_column(String(8))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class ThreatIntelObservation(Base):
     __tablename__ = "threat_intel_observations"
     __table_args__ = (
-        Index("ix_threat_intel_lookup", "provider", "indicator", "started_at"),
+        Index("ix_threat_intel_lookup", "indicator_id", "provider", "started_at"),
         Index("ix_threat_intel_budget", "provider", "started_at"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     provider: Mapped[str] = mapped_column(String(24))
-    indicator: Mapped[str] = mapped_column(String(45))
+    indicator_id: Mapped[int | None] = mapped_column(
+        ForeignKey("threat_indicators.id", ondelete="CASCADE")
+    )
+    indicator: Mapped[ThreatIndicator | None] = relationship()
     status: Mapped[str] = mapped_column(String(24))
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     observed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -417,18 +429,26 @@ class ThreatIntelObservation(Base):
 class ThreatIntelLink(Base):
     __tablename__ = "threat_intel_links"
     __table_args__ = (
-        CheckConstraint("(alert_id IS NULL) <> (incident_id IS NULL)", name="ck_threat_intel_one_context"),
+        CheckConstraint(
+            "(alert_id IS NULL) <> (incident_id IS NULL)",
+            name="ck_threat_intel_one_context",
+        ),
         UniqueConstraint("observation_id", "alert_id", name="uq_threat_intel_alert"),
-        UniqueConstraint("observation_id", "incident_id", name="uq_threat_intel_incident"),
+        UniqueConstraint(
+            "observation_id", "incident_id", name="uq_threat_intel_incident"
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     observation_id: Mapped[int] = mapped_column(
-        ForeignKey("threat_intel_observations.id", ondelete="CASCADE"), index=True,
+        ForeignKey("threat_intel_observations.id", ondelete="CASCADE"),
+        index=True,
     )
     alert_id: Mapped[int | None] = mapped_column(
-        ForeignKey("security_alerts.id", ondelete="CASCADE"), index=True,
+        ForeignKey("security_alerts.id", ondelete="CASCADE"),
+        index=True,
     )
     incident_id: Mapped[int | None] = mapped_column(
-        ForeignKey("incidents.id", ondelete="CASCADE"), index=True,
+        ForeignKey("incidents.id", ondelete="CASCADE"),
+        index=True,
     )

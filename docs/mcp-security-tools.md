@@ -18,6 +18,9 @@ outputs, and closes the session and process. FastAPI remains a separate app.
 | `get_model_info` | None | Local selected model name, version, artifact SHA-256, feature count and threshold | `models` |
 | `get_prediction` | `prediction_id` | Stored label, score, threshold, model metadata, and creation time | `models` |
 | `get_drift_summary` | None | Latest stored aggregate report and warnings for the selected artifact and configured drift source | `models` |
+| `lookup_ip_reputation` | `ip` | Up to ten saved public IP observations and evidence references | `threat_intelligence` |
+| `lookup_domain_reputation` | `domain` | Up to ten saved domain observations and evidence references | `threat_intelligence` |
+| `get_incident_threat_intelligence` | `incident_id`, `limit`, `offset` | Saved observations linked to an incident and its alerts | `threat_intelligence` |
 
 IDs are positive 32-bit integers. Pages default to 20 and allow 1–50 rows and
 offsets up to 10,000. Searches require a half-open ISO 8601 window with timezone
@@ -115,7 +118,7 @@ permission to provision a test role to cover PostgreSQL tool reads, denied
 writes, and statement timeout. The fixture inserts explicitly synthetic
 records and verifies the read-only tools leave them intact.
 
-Future LangGraph integration can call this client from an authorized,
-operator-controlled read step and attach source URNs to investigation output.
-Agent orchestration, remote exposure, external sources, and write tools
-require separate design.
+The optional `threat_intelligence` scope requires the table grants in the
+[threat intelligence guide](threat-intelligence.md). These tools read saved
+records only. LangGraph can reference linked observations through this scope
+without sending indicators to external providers.

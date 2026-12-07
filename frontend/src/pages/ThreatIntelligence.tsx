@@ -17,6 +17,7 @@ const pageSize = 10;
 const providerNames: Record<string, string> = {
   abuseipdb: "AbuseIPDB",
   greynoise: "GreyNoise Community",
+  virustotal: "VirusTotal",
 };
 type Context = { kind: "alert" | "incident"; id: number };
 type Access = { token: string; scope: string };
@@ -25,11 +26,17 @@ type Provider = {
   name: string;
   ip_versions: number[];
   configured: boolean;
+  supports_domains?: boolean;
+  publishes_indicators?: boolean;
+  retry_after?: number | null;
 };
 type Observation = {
   id: number;
   provider: string;
   indicator: string;
+  indicator_type?: "ipv4" | "ipv6" | "domain";
+  provider_reference?: string;
+  source_reference?: string;
   status: "found" | "no_record";
   observed_at: string;
   expires_at: string;
@@ -40,6 +47,14 @@ type Observation = {
     classification: string | null;
     noise: boolean | null;
     riot: boolean | null;
+    reputation?: number | null;
+    analysis_stats?: Record<string, number> | null;
+    categories?: Record<string, string> | null;
+    provider_observed_at?: string | null;
+    distinct_reporters?: number | null;
+    country_code?: string | null;
+    isp?: string | null;
+    usage_type?: string | null;
   };
 };
 type Reply = {
@@ -86,14 +101,24 @@ export function ThreatIntelligence() {
         title="Threat Intelligence"
         description={
           context
-            ? `Review or attach public IP observations for ${context.kind} #${context.id}.`
-            : "Review external reputation context for a public IP address."
+            ? `Review or attach public indicator observations for ${context.kind} #${context.id}.`
+            : "Review public IP and eligible domain reputation."
         }
         actions={
           context && (
-            <Link className="secondary" to={`/${context.kind}s/${context.id}`}>
-              Return to {context.kind}
-            </Link>
+            <div className="actions">
+              <Link
+                className="secondary"
+                to={`/${context.kind}s/${context.id}`}
+              >
+                Return to {context.kind}
+              </Link>
+              {context.kind === "incident" && (
+                <Link to={`/investigation?incident=${context.id}`}>
+                  Open Investigation Center
+                </Link>
+              )}
+            </div>
           )
         }
       />
@@ -174,6 +199,7 @@ function LookupWorkspace({
   const [selectedProvider, setSelectedProvider] = useState("");
   const [indicator, setIndicator] = useState("");
   const [approved, setApproved] = useState(false);
+  const [publicationApproved, setPublicationApproved] = useState(false);
   const [offset, setOffset] = useState(0);
   const cache = useQueryClient();
   const scope = ["threat-intel", access.scope];
@@ -210,7 +236,7 @@ function LookupWorkspace({
     gcTime: 0,
     mutationFn: () =>
       request<Reply>(
-        `${base}/lookups`,
+        `${base}/lookup`,
         {
           ...options,
           method: "POST",
@@ -219,6 +245,7 @@ function LookupWorkspace({
             indicator,
             provider: selectedProvider,
             authorize_external_lookup: approved,
+            ...(publicationApproved && { authorize_publication: true }),
             context,
           }),
         },
@@ -226,6 +253,7 @@ function LookupWorkspace({
       ),
     onSuccess: () => {
       setApproved(false);
+      setPublicationApproved(false);
       setOffset(0);
       void cache.invalidateQueries({ queryKey: [...scope, "observations"] });
     },
@@ -250,7 +278,7 @@ function LookupWorkspace({
   const result = lookup.data;
   return (
     <>
-      <Panel title="Manual public IP lookup">
+      <Panel title="Manual indicator lookup">
         {available.length === 0 ? (
           <State
             kind="unavailable"
@@ -262,12 +290,17 @@ function LookupWorkspace({
             method="post"
             onSubmit={(event) => {
               event.preventDefault();
-              if (selected && approved && !lookup.isPending) lookup.mutate();
+              if (
+                selected &&
+                approved &&
+                (!selected.publishes_indicators || publicationApproved) &&
+                !lookup.isPending
+              )
+                lookup.mutate();
             }}
           >
             <p className="muted">
-              Alert and incident records contain no raw IP addresses. Enter an
-              address you verified against an authorized source.
+              Enter an indicator you verified against an authorized source.
             </p>
             <label>
               Provider
@@ -278,6 +311,7 @@ function LookupWorkspace({
                 onChange={(event) => {
                   setSelectedProvider(event.target.value);
                   setApproved(false);
+                  setPublicationApproved(false);
                   lookup.reset();
                 }}
               >
@@ -285,16 +319,17 @@ function LookupWorkspace({
                 {available.map((provider) => (
                   <option key={provider.id} value={provider.id}>
                     {provider.name} · IPv{provider.ip_versions.join(" / IPv")}
+                    {provider.supports_domains && " / domain"}
                   </option>
                 ))}
               </select>
             </label>
             <label>
-              Public IP address
+              Public IP address or domain
               <input
                 name="indicator"
                 required
-                maxLength={64}
+                maxLength={254}
                 value={indicator}
                 spellCheck={false}
                 autoComplete="off"
@@ -302,6 +337,7 @@ function LookupWorkspace({
                 onChange={(event) => {
                   setIndicator(event.target.value);
                   setApproved(false);
+                  setPublicationApproved(false);
                   lookup.reset();
                 }}
               />
@@ -314,16 +350,31 @@ function LookupWorkspace({
                 disabled={lookup.isPending}
                 onChange={(event) => setApproved(event.target.checked)}
               />
-              I verified this public IP and authorize sending it to the selected
+              I verified this indicator and authorize sending it to the selected
               provider.
             </label>
+            {selected?.publishes_indicators && (
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  required
+                  checked={publicationApproved}
+                  disabled={lookup.isPending}
+                  onChange={(event) =>
+                    setPublicationApproved(event.target.checked)
+                  }
+                />
+                I authorize VirusTotal to scan this indicator and make it part
+                of its public dataset.
+              </label>
+            )}
             <div>
               <button
                 type="submit"
                 className="primary"
                 disabled={lookup.isPending}
               >
-                {lookup.isPending ? "Looking up…" : "Look up public IP"}
+                {lookup.isPending ? "Looking up…" : "Look up indicator"}
               </button>
             </div>
           </form>
@@ -345,6 +396,20 @@ function LookupWorkspace({
           />
         )}
       </Panel>
+      <Panel title="Provider status">
+        <ul className="panel-body plain-list">
+          {providers.data.providers.map((provider) => (
+            <li key={provider.id}>
+              {provider.name} ·{" "}
+              {provider.configured
+                ? provider.retry_after
+                  ? `Rate limited for ${provider.retry_after} seconds`
+                  : "Configured"
+                : "Unavailable"}
+            </li>
+          ))}
+        </ul>
+      </Panel>
       <Panel
         title={
           context
@@ -362,7 +427,7 @@ function LookupWorkspace({
               name="Reputation observations"
               headers={[
                 "Observation",
-                "Public IP",
+                "Indicator",
                 "Provider",
                 "Result",
                 "Retrieved",
@@ -374,7 +439,24 @@ function LookupWorkspace({
                   `#${row.id}`,
                   row.indicator,
                   providerNames[row.provider],
-                  describe(row),
+                  <div key={row.id}>
+                    {describe(row)}
+                    {row.signals.provider_observed_at && (
+                      <div>
+                        Source timestamp{" "}
+                        {date(row.signals.provider_observed_at)}
+                      </div>
+                    )}
+                    {row.provider_reference && (
+                      <a
+                        href={row.provider_reference}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Provider report
+                      </a>
+                    )}
+                  </div>,
                   date(row.observed_at),
                   Date.parse(row.expires_at) <= Date.now()
                     ? "Expired"
@@ -403,7 +485,33 @@ function LookupWorkspace({
 function describe(row: Observation) {
   if (row.status === "no_record") return "No matching provider record";
   const signals = row.signals;
+  if (row.provider === "virustotal") {
+    const detections = ["malicious", "suspicious"]
+      .filter((kind) => signals.analysis_stats?.[kind] !== undefined)
+      .map((kind) => `${signals.analysis_stats?.[kind]} ${kind}`);
+    return (
+      [
+        detections.length && `Detections ${detections.join(", ")}`,
+        typeof signals.reputation === "number" &&
+          `Community reputation ${signals.reputation}`,
+        signals.categories && Object.values(signals.categories).join(", "),
+      ]
+        .filter(Boolean)
+        .join(" · ") || "Provider report available"
+    );
+  }
   if (signals.score !== null)
-    return `Abuse confidence ${signals.score}/100 · ${signals.reports} reports in ${signals.report_window_days} days`;
+    return [
+      `Abuse confidence ${signals.score}/100`,
+      signals.reports !== null &&
+        `${signals.reports} reports in ${signals.report_window_days} days`,
+      typeof signals.distinct_reporters === "number" &&
+        `${signals.distinct_reporters} distinct reporters`,
+      signals.country_code,
+      signals.isp,
+      signals.usage_type,
+    ]
+      .filter(Boolean)
+      .join(" · ");
   return `Classification ${signals.classification} · Noise ${signals.noise ? "yes" : "no"} · RIOT ${signals.riot ? "yes" : "no"}`;
 }

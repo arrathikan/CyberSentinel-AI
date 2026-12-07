@@ -3,6 +3,8 @@
 import asyncio
 import json
 from abc import ABC, abstractmethod
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 
 import httpx
 from pydantic import ValidationError
@@ -19,6 +21,10 @@ class Provider(ABC):
     key_name: str
     cooldown_seconds: int
     supports_not_found = False
+    supports_domains = False
+    publishes_indicators = False
+    max_response_bytes = 64 * 1024
+    burst = 4
 
     @abstractmethod
     def request(self, indicator: str, key: str) -> httpx.Request:
@@ -41,11 +47,9 @@ class Provider(ABC):
                 )
                 try:
                     if response.status_code == 429:
-                        delay = response.headers.get("Retry-After", "")
-                        seconds = (
-                            int(delay)
-                            if delay.isascii() and delay.isdigit() and len(delay) <= 9
-                            else self.cooldown_seconds
+                        seconds = retry_seconds(
+                            response.headers.get("Retry-After", ""),
+                            self.cooldown_seconds,
                         )
                         return Result(
                             status="rate_limited",
@@ -63,7 +67,7 @@ class Provider(ABC):
                         return Result(status="invalid_response")
                     body = bytearray()
                     async for chunk in response.aiter_raw():
-                        if len(body) + len(chunk) > 65536:
+                        if len(body) + len(chunk) > self.max_response_bytes:
                             return Result(status="invalid_response")
                         body.extend(chunk)
                     data = json.loads(body)
@@ -78,6 +82,16 @@ class Provider(ABC):
             return Result(status="unavailable")
         except (ValidationError, ValueError, TypeError, KeyError, RecursionError):
             return Result(status="invalid_response")
+
+
+def retry_seconds(header: str, fallback: int) -> int:
+    if header.isascii() and header.isdigit() and len(header) <= 9:
+        return int(header)
+    try:
+        date = parsedate_to_datetime(header)
+        return int((date - datetime.now(UTC)).total_seconds())
+    except (ValueError, TypeError, OverflowError):
+        return fallback
 
 
 def get(url, headers, **kwargs):

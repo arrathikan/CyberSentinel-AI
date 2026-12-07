@@ -72,11 +72,12 @@ PostgreSQL reads use the existing local stdio MCP client with only the
 The MCP role needs SELECT on `incidents`, `incident_alerts`, `security_alerts`,
 and `predictions`. The workflow makes fixed, validated calls. Tool output
 cannot select a tool or execute an action. LangSmith tracing is disabled for
-the graph. At report persistence, the backend can add timestamped summaries
-of [analyst-attached reputation observations](threat-intelligence.md) linked
-to the incident or its alerts. The graph makes no external lookup and the
-report excludes the lookup IP. Firewall changes, host isolation, knowledge
-graphs, and response simulation remain outside this workflow.
+the graph. With the optional `threat_intelligence` reader scope, an enrichment
+node reads up to ten [analyst-attached reputation observations](threat-intelligence.md)
+for the incident or its alerts. The report includes timestamped summaries and
+local references, with the indicator values omitted. The graph continues
+when observations are missing or the capability is unavailable. It makes no
+external provider lookup.
 
 ## macOS setup and verification
 

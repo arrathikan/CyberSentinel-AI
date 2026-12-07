@@ -1,37 +1,42 @@
 # Threat intelligence enrichment
 
-Authorized local analysts can look up a verified public IP from the Threat
-Intelligence page or open that page from an alert, incident, or the Investigation
-Center. The current inference and diagnostics paths keep pseudonymous correlation
-or flow identifiers. The trained feature vector does not include recoverable IPs
-or domains. The analyst enters an IP from an authorized source and decides
-whether to link the resulting observation to a security record. Domain lookups
-and automatic enrichment are outside the current implementation.
+Authorized local analysts can look up a verified public IP or eligible domain
+from **Threat Intelligence**, or open that page from an alert, incident, or
+the Investigation Center. Predictions retain model features and pseudonymous
+flow or correlation identifiers. The analyst obtains the indicator from an
+authorized source and optionally links the result to the security record.
 
-## Providers and interpretation
+## Providers
 
-| Provider | Supported indicators | Saved fields | Local outbound budget |
+| Provider | Indicators | Stored provider data | Default outbound budget |
 | --- | --- | --- | --- |
-| AbuseIPDB Check | Public IPv4 and IPv6 | Abuse confidence score, number of reports, 30-day report window | 250 per rolling 24 hours |
-| GreyNoise Community | Routable public IPv4 | Classification, Noise and RIOT flags. A validated missing-record response is saved separately. | 40 per rolling 7 days |
+| AbuseIPDB Check v2 | Public IPv4 and IPv6 | Abuse confidence, report count, distinct reporters, report window, last report time, country, ISP and usage type when present | 250 per rolling day |
+| VirusTotal v3 | Public IPv4, IPv6 and exactly allowlisted domains | Community reputation, analysis counts, last analysis time and bounded categorization when present | 250 per rolling day and four per minute |
+| GreyNoise Community | Routable public IPv4 | Classification, Noise and RIOT flags | 40 per rolling week |
 
-AbuseIPDB summarizes community reports. GreyNoise summarizes its own observations
-and classifications. Coverage, collection windows, and report freshness vary.
-A reputation result is contextual evidence. A missing record does not establish
-that an address is safe, and a high score does not establish a particular
-security event. Review provider account and data-use terms before enabling
-their keys. Keep observations and reports within the authorized account's
-permitted use and audience. The Community quota includes GreyNoise Visualizer
-use, so the upstream provider may throttle requests below the local cap.
-GreyNoise requires an eligible account for a Community API key.
+Provider counts and scores describe their own datasets. They remain contextual
+evidence and should be corroborated. A missing record leaves reputation
+unknown. Every observation carries provider and fetch timestamps where
+available, a local source reference and a provider report link.
+
+VirusTotal documents that report queries can scan an indicator and place it
+in the public dataset. Both a deployment opt-in and an explicit per-query
+publication confirmation are required. The adapter sends only GET report
+requests. It never calls file submission, URL submission, or rescan endpoints.
+The Public API is for eligible research use under VirusTotal's restrictions.
+Check the license and account quotas for the intended use before enabling the
+key. GreyNoise Community quotas are shared with its Visualizer.
 [AbuseIPDB API](https://docs.abuseipdb.com/), [AbuseIPDB terms](https://www.abuseipdb.com/legal),
+[VirusTotal IP reports](https://docs.virustotal.com/reference/ip-info),
+[VirusTotal domain reports](https://docs.virustotal.com/reference/domain-info),
+[VirusTotal account restrictions](https://docs.virustotal.com/reference/public-vs-premium-api),
 [GreyNoise Community API](https://docs.greynoise.io/docs/using-the-greynoise-community-api),
 [GreyNoise terms](https://www.greynoise.io/terms).
 
 ## macOS setup
 
-From the repository root, with Docker Desktop ready and the repository's
-selected model available:
+From the repository root with Docker Desktop running and the selected model
+available:
 
 ```bash
 python3 -m venv .venv
@@ -41,20 +46,29 @@ docker compose up -d --wait postgres
 export APP_ENV=development DEBUG=false THREAT_INTEL_ENABLED=true
 export THREAT_INTEL_OPERATOR_TOKEN="$(openssl rand -hex 32)"
 python -m alembic upgrade head
+```
+
+Store provider keys in your ignored backend `.env` or export them in the
+backend terminal. Set `ABUSEIPDB_API_KEY`, `GREYNOISE_API_KEY` or
+`VIRUSTOTAL_API_KEY` for your eligible provider account. For VirusTotal
+add `VIRUSTOTAL_ALLOW_PUBLICATION=true` and set `VIRUSTOTAL_ACCOUNT_MODE`
+to `research` or `licensed` as permitted by the account. To enable domain
+queries, set `THREAT_INTEL_PUBLIC_DOMAINS` to a comma-separated list of exact
+public hostnames authorized for sharing. Wildcards are unsupported. Set
+`THREAT_INTEL_DENY_CIDRS` for internal IPv4 or IPv6 ranges that use public space.
+The application does not resolve domain inputs. Administrators must verify
+that approved domains are public and eligible for disclosure.
+
+Use the generated operator token from the backend terminal when prompted by
+the dashboard. It is a shared local credential with access to the entire
+retained history. Configure individualized authorization and tenant scoping
+before exposing such a capability outside the local operator setup.
+
+```bash
 python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8001 --no-proxy-headers
 ```
 
-Set the database variables in your ignored `.env` if using customized Compose
-credentials. Set `ABUSEIPDB_API_KEY` and/or `GREYNOISE_API_KEY` in that backend
-environment before starting FastAPI. Set `THREAT_INTEL_DENY_CIDRS` to a
-comma-separated list of internal address ranges that use globally routed
-space. Use the generated operator token from the backend terminal in the
-dashboard's analyst form. Provider keys belong in the backend environment
-only. Keep both services bound to loopback for this local operator workflow.
-The bearer token grants shared access to all retained observations. It does
-not identify individual analysts or provide tenant isolation.
-
-Start the dashboard in a second terminal:
+In a second terminal:
 
 ```bash
 cd frontend
@@ -63,14 +77,10 @@ npm run dev
 ```
 
 Open [the local dashboard](http://127.0.0.1:5173/threat-intelligence). Connect the
-analyst view, select a configured provider, enter one public IP, and confirm
+analyst view, choose a configured provider, enter an indicator, and confirm
 disclosure. Open **Threat intelligence for this alert** or **Threat
-intelligence for this incident** to link a lookup to that record. Incident
-history includes observations attached to its member alerts. When a new
-investigation report is saved, it can include up to ten linked observations
-with provider, retrieval time and evidence reference. The deterministic
-LangGraph workflow and MCP calls do not initiate external lookups. The report
-omits the lookup IP and keeps its evidence summary as a point-in-time finding.
+intelligence for this incident** to attach the result to that record.
+Incident history includes observations linked to member alerts.
 
 ## API and storage
 
@@ -79,53 +89,80 @@ bearer token and a local connection.
 
 | Method and route under `/api/v1/threat-intelligence` | Purpose |
 | --- | --- |
-| `GET /providers` | Provider capabilities and configured status |
-| `POST /lookups` | Submit `indicator`, `provider` and boolean `authorize_external_lookup`. Optional `context` contains `kind` (`alert` or `incident`) and numeric `id`. |
-| `GET /observations` | List retained results with `limit`, `offset` and optional paired `context_kind`, `context_id` |
-| `GET /observations/{observation_id}` | Read one retained observation by its ID |
+| `GET /providers` | Provider capabilities, configuration and known cooldown |
+| `POST /lookup` | Lookup with `indicator`, `provider`, and `authorize_external_lookup`. For VirusTotal also supply `authorize_publication`. Optional `context` has `kind` (`alert` or `incident`) and numeric `id`. Supply a unique `providers` list instead of `provider` for explicit multi-provider requests and individual outcomes. |
+| `GET /indicators/{indicator_id}` | Page of observations for a stored indicator |
+| `GET /incidents/{incident_id}` | Paginated observations for an incident and its alerts |
+| `GET /observations` | Paginated global or context-filtered history |
+| `GET /observations/{observation_id}` | One retained observation |
 
-A provider outcome can be `found`, `no_record`, `rate_limited`,
-`provider_auth`, `unavailable` or `invalid_response`.
-Only the first two produce an evidence record. The lookup response also
-reports cache use and an available retry interval.
+Provider outcomes include `found`, `no_record`, `rate_limited`,
+`provider_auth`, `unavailable` and `invalid_response`. Invalid indicator and
+consent requests are rejected before outbound lookup. A multi-provider
+request retains completed results even when another provider is unavailable.
 
-Migration `0012_threat_intelligence` adds `threat_intel_observations` for
-normalized results, timestamps, and budget reservations, and
-`threat_intel_links` for deduplicated alert or incident links. Successful
-lookups cache for one hour and validated missing records for 15 minutes.
-History distinguishes cache freshness from retrieval time. It hides records
-after 30 days, and subsequent valid lookup attempts prune those rows and their
-links. Failed calls and abandoned attempts keep no indicator in the budget
-ledger. The database keeps saved public IPs in plaintext for authorized
-analyst access. Treat the database and its backups as sensitive. Previously
-saved reports keep their redacted summaries and evidence references under the
-investigation retention policy. A reference may outlive the source row.
+Migration `0012_threat_intelligence` adds `threat_indicators` for unique
+normalized values, `threat_intel_observations` for provider results and budget
+reservations, and `threat_intel_links` for alert or incident associations.
+Positive and negative cache TTLs are configurable through
+`THREAT_INTEL_CACHE_SECONDS` and `THREAT_INTEL_NEGATIVE_CACHE_SECONDS`.
+Defaults are one hour and 15 minutes. History retains stale results and hides
+observations after 30 days. Subsequent valid lookup attempts prune expired
+rows and orphan indicators. Failed calls keep budget accounting without
+saving the indicator. Saved public values remain sensitive database records.
 
-Only the normalized, approved public IP is disclosed to the selected
-provider. The backend rejects private, loopback, shared, link-local,
-multicast, reserved, scoped, and embedded addresses. Fixed HTTPS endpoints,
-disabled redirects, a seven-second provider deadline, a 64 KiB response
-ceiling, and a 2 KiB request ceiling limit each lookup. PostgreSQL coordinates
-one outstanding lookup per provider, rolling budgets, and a short-term burst
-limit. These limits are per database. A cache hit does not send a request.
-Lookups neither modify model inputs nor trigger security actions.
+Each provider has one concurrent request lease per database, provider-specific
+rolling budgets and a per-minute ceiling. The
+`THREAT_INTEL_*_MAX_REQUESTS` and `THREAT_INTEL_VIRUSTOTAL_REQUESTS_PER_MINUTE`
+settings in `.env.example` let deployments apply lower account limits or
+licensed VirusTotal allowances. Provider `Retry-After` values set a cooldown,
+with bounded fallback behavior. The adapters use fixed HTTPS destinations
+and a seven-second deadline. They do not follow redirects, retry requests
+automatically, or request connections to submitted indicators. Audit events
+record outcome and context type without keys or raw values. Treat retained
+results and provider labels as untrusted evidence.
+
+## MCP and LangGraph
+
+Follow the [MCP reader setup](mcp-security-tools.md) and grant the optional
+scope and table permissions below. Only grant the scope to authorized clients
+permitted to view stored provider data.
+
+```sql
+GRANT SELECT ON threat_indicators, threat_intel_observations, threat_intel_links
+TO cyberagent_mcp;
+```
+
+```bash
+export SECURITY_MCP_SCOPES=incidents,threat_intelligence
+```
+
+`lookup_ip_reputation` and `lookup_domain_reputation` read up to ten retained
+observations. `get_incident_threat_intelligence` reads a bounded page of
+linked records. These tools only read PostgreSQL and cannot consume external
+provider quotas. With the scope enabled, the
+[LangGraph workflow](langgraph-investigation.md) adds up to ten timestamped
+summaries and local references to its report. It does not include raw
+indicator values and can finish when the MCP capability returns no evidence
+or is unavailable. Investigation reports keep point-in-time summaries, so
+their references may outlive the cached records.
 
 ## Verification
 
-The backend suite uses documented provider response fixtures and a disposable
-PostgreSQL database. It exercises address and access policy, fixed HTTPS
-request shapes, caching, cooldown, context links, retention, and persistence
-in an actual investigation report. Playwright covers the approval form,
-the unavailable state, and an optional loopback connection with both provider
-keys unset. An authenticated external lookup requires an account key and an
-indicator authorized for disclosure.
+Automated tests use mocked provider responses with no real quota consumption.
+The PostgreSQL tests cover migrations, indicator deduplication, caching,
+incident associations, and scoped MCP and LangGraph reads. Playwright covers
+approval, provider availability, and rendering saved results.
 
 ```bash
-python -m pytest -q backend/tests/test_threat_intelligence.py
+python -m pytest -q backend/tests/test_threat_intelligence.py \
+  backend/tests/test_security_mcp.py backend/tests/test_investigations.py
 cd frontend
 npm run test:e2e -- tests/threat-intelligence.spec.ts
 ```
 
-Provide `STEP9C_TEST_DATABASE_URL` pointing at a migrated disposable
-PostgreSQL database to exercise the actual PostgreSQL locking and persistence
-paths.
+Set `STEP9C_TEST_DATABASE_URL` to a migrated disposable PostgreSQL database
+with permission to provision an MCP test role for database integration tests.
+An authenticated real-provider demonstration needs a suitable account key and
+an indicator approved for disclosure. The integration performs no automatic
+lookup on CSV or capture ingestion and never triggers a security response.
