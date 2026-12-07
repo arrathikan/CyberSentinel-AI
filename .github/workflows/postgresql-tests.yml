@@ -40,4 +40,4 @@ jobs:
           python -m alembic upgrade head
           python -m alembic check
       - name: Run PostgreSQL integration tests with synthetic predictions
-        run: python -m pytest -q backend/tests/test_incidents.py backend/tests/test_prediction_alerts.py backend/tests/test_drift.py backend/tests/test_security_mcp.py backend/tests/test_investigations.py backend/tests/test_batch_predictions.py backend/tests/test_pcap.py backend/tests/test_monitoring.py
+        run: python -m pytest -q backend/tests/test_incidents.py backend/tests/test_prediction_alerts.py backend/tests/test_drift.py backend/tests/test_security_mcp.py backend/tests/test_investigations.py backend/tests/test_batch_predictions.py backend/tests/test_pcap.py backend/tests/test_monitoring.py backend/tests/test_threat_intelligence.py

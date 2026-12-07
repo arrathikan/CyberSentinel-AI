@@ -28,6 +28,7 @@ from backend.app.api.pcap import PcapLimits, router as pcap_router
 from backend.app.api.predictions import router
 from backend.app.api.records import router as records_router
 from backend.app.api.severity import SeverityPolicy
+from backend.app.api.threat_intelligence import router as threat_intelligence_router
 from backend.app.database.session import check_db_health
 from backend.app.ml.inference import CyberattackPredictor
 from backend.app.services.monitoring import Settings as MonitoringSettings, Supervisor
@@ -85,6 +86,7 @@ app.include_router(records_router)
 app.include_router(incidents_router)
 app.include_router(drift_router)
 app.include_router(investigations_router)
+app.include_router(threat_intelligence_router)
 
 
 @app.middleware("http")
@@ -106,11 +108,19 @@ async def limit_prediction_posts(request: Request, call_next):
                 headers={"Retry-After": str(ceil(state.prediction_window_end - now))},
             )
         state.prediction_posts += 1
-    return await call_next(request)
+    response = await call_next(request)
+    if request.url.path.startswith("/api/v1/threat-intelligence"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.exception_handler(RequestValidationError)
 async def handle_validation_error(request: Request, exc: RequestValidationError):
+    if request.url.path.startswith("/api/v1/threat-intelligence"):
+        return JSONResponse(
+            status_code=422,
+            content={"detail": "Enter one valid public IP or domain and supply valid lookup parameters."},
+        )
     if request.url.path in {"/api/v1/predict", "/api/v1/predict/manual"}:
         # Validation errors can otherwise echo submitted network identifiers.
         errors = [

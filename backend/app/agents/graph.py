@@ -10,6 +10,8 @@ from pydantic import AwareDatetime, BaseModel, Field, FiniteFloat, ValidationErr
 
 from backend.app.api.records import Severity, Status
 from backend.app.mcp_client.security_client import SecurityClientError
+from backend.app.threat_intelligence.schemas import IncidentReputation
+from backend.app.threat_intelligence.service import reputation_statement
 
 Tool = Callable[[str, dict], Awaitable[dict]]
 Stage = Callable[[str], None]
@@ -81,6 +83,7 @@ class InvestigationState(TypedDict, total=False):
     missing: list[str]
     prediction_sample: dict | None
     findings: list[dict]
+    reputation_findings: list[dict]
     failure: str
     report: dict
 
@@ -102,7 +105,9 @@ async def read_tool(call: Tool, name: str, arguments: dict) -> dict:
     return {"status": "unavailable"}
 
 
-def compile_investigation_graph(call: Tool, record_stage: Stage):
+def compile_investigation_graph(
+    call: Tool, record_stage: Stage, *, review_reputation: bool = False
+):
     async def triage(state: InvestigationState):
         data = await read_tool(
             call, "get_incident", {"incident_id": state["incident_id"]}
@@ -123,7 +128,7 @@ def compile_investigation_graph(call: Tool, record_stage: Stage):
             "list_incident_alerts",
             {"incident_id": incident_id, "limit": MAX_ALERTS},
         )
-        missing = []
+        missing = list(state.get("missing", []))
         try:
             members = RelatedAlerts.model_validate(data)
             alerts = [member.model_dump(mode="json") for member in members.items]
@@ -177,9 +182,10 @@ def compile_investigation_graph(call: Tool, record_stage: Stage):
                 missing.append(
                     "Representative prediction metadata could not be verified."
                 )
+        if not state.get("reputation_findings"):
+            missing.append("Associated reputation observations are unavailable.")
         missing.extend(
             [
-                "Host indicators are unavailable.",
                 "Stored SHAP explanations are unavailable.",
             ]
         )
@@ -190,10 +196,33 @@ def compile_investigation_graph(call: Tool, record_stage: Stage):
             "prediction_sample": prediction_sample,
         }
 
+    async def enrich(state: InvestigationState):
+        incident_id = state["incident_id"]
+        try:
+            async with asyncio.timeout(3):
+                data = await call(
+                    "get_incident_threat_intelligence",
+                    {"incident_id": incident_id, "limit": 10},
+                )
+            reputation = IncidentReputation.model_validate(data)
+            if reputation.incident_id != incident_id or len(reputation.items) > 10:
+                raise ValueError
+        except (TimeoutError, SecurityClientError, ValidationError, ValueError):
+            return {"reputation_findings": []}
+        return {
+            "reputation_findings": [
+                Finding(
+                    statement=reputation_statement(row),
+                    source_references=[reference("threat-intel", row.id)],
+                ).model_dump()
+                for row in reputation.items
+            ]
+        }
+
     async def correlate(state: InvestigationState):
         incident_id = state["incident_id"]
         alerts = state["alerts"]
-        findings = []
+        findings = list(state.get("reputation_findings", []))
         if alerts:
             findings.append(
                 Finding(
@@ -260,13 +289,16 @@ def compile_investigation_graph(call: Tool, record_stage: Stage):
     graph.add_node("correlation", correlate)
     graph.add_node("analysis", analyze)
     graph.add_node("report", report)
+    if review_reputation:
+        graph.add_node("enrichment", enrich)
+        graph.add_edge("enrichment", "evidence")
     graph.add_edge(START, "triage")
     graph.add_conditional_edges(
         "triage",
         lambda state: "stop" if state.get("failure") else "collect",
         {
             "stop": END,
-            "collect": "evidence",
+            "collect": "enrichment" if review_reputation else "evidence",
         },
     )
     graph.add_edge("evidence", "correlation")

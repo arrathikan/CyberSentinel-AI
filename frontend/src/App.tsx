@@ -20,6 +20,7 @@ import { type Health, useApi } from "./api";
 import { Predictions, PredictionDetails } from "./pages/Predictions";
 import { Alerts, Incidents, Investigation } from "./pages/Records";
 import { Drift } from "./pages/Drift";
+import { ThreatIntelligence } from "./pages/ThreatIntelligence";
 import { Explainability, SecurityTools, Settings } from "./pages/Support";
 import { State } from "./components";
 
@@ -52,6 +53,11 @@ const navigation = [
     items: [
       { to: "/explainability", name: "Explainable AI", icon: BrainCircuit },
       { to: "/drift", name: "Model Drift", icon: ChartNoAxesCombined },
+      {
+        to: "/threat-intelligence",
+        name: "Threat Intelligence",
+        icon: ShieldAlert,
+      },
       { to: "/tools", name: "Security Tools", icon: Boxes },
     ],
   },
@@ -181,6 +187,10 @@ export function App() {
             <Route path="/investigation" element={<Investigation />} />
             <Route path="/explainability" element={<Explainability />} />
             <Route path="/drift" element={<Drift />} />
+            <Route
+              path="/threat-intelligence"
+              element={<ThreatIntelligence />}
+            />
             <Route path="/tools" element={<SecurityTools />} />
             <Route path="/settings" element={<Settings />} />
             <Route

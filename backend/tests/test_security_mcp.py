@@ -22,6 +22,9 @@ from backend.app.database.models import (
     IncidentAlert,
     Prediction,
     SecurityAlert,
+    ThreatIndicator,
+    ThreatIntelLink,
+    ThreatIntelObservation,
 )
 from backend.app.mcp_client.security_client import (
     SecurityClientError,
@@ -32,7 +35,10 @@ from backend.app.mcp_client.security_client import (
 from backend.app.ml.drift import model_identity
 from backend.mcp_servers import server as module
 
-TABLES = "predictions, security_alerts, incidents, incident_alerts, drift_references, drift_reports, drift_feature_results"
+TABLES = (
+    "predictions, security_alerts, incidents, incident_alerts, drift_references, "
+    "drift_reports, drift_feature_results, threat_indicators, threat_intel_observations, threat_intel_links"
+)
 
 
 def test_stdio_negotiation_discovery_and_validation():
@@ -42,9 +48,15 @@ def test_stdio_negotiation_discovery_and_validation():
             assert client.protocol_version
             tools = await discover_tools(client)
             names = {tool.name for tool in tools}
-            assert len(names) == 14
+            assert len(names) == 17
+            assert {
+                "lookup_ip_reputation", "lookup_domain_reputation", "get_incident_threat_intelligence"
+            }.issubset(names)
             assert all(tool.annotations.read_only_hint for tool in tools)
             assert (await call_tool(client, "get_alert", {"alert_id": 1}))[
+                "status"
+            ] == "forbidden"
+            assert (await call_tool(client, "lookup_ip_reputation", {"ip": "8.8.8.8"}))[
                 "status"
             ] == "forbidden"
             for name in ("get_incident_timeline", "get_incident_evidence"):
@@ -258,6 +270,7 @@ def test_restricted_postgresql_tools(postgres_reader, monkeypatch):
 
     try:
         asyncio.run(exercise())
+
         with Session(engine) as db:
             assert (
                 db.scalar(select(Incident.status).where(Incident.id == ids[0]))
@@ -306,3 +319,60 @@ def test_synthetic_log_adapter_is_bounded_and_unpublished(synthetic_log_adapter)
     with pytest.raises(ValueError):
         synthetic_log_adapter(start, start + timedelta(hours=25))
     assert module.get_recent_logs().status == "unsupported"
+
+
+def test_read_only_mcp_threat_intelligence(postgres_reader):
+    engine, reader = postgres_reader
+    now = datetime.now(timezone.utc)
+    with Session(engine) as db, db.begin():
+        incident = Incident(
+            correlation_key="intel-fixture", title="Mocked provider fixture",
+            status="open", severity="medium", first_seen_at=now, last_seen_at=now,
+            created_at=now, updated_at=now,
+        )
+        domain = ThreatIntelObservation(
+            provider="virustotal", status="found", started_at=now, observed_at=now,
+            expires_at=now + timedelta(minutes=15), signals={"analysis_stats": {"suspicious": 1}},
+            indicator=ThreatIndicator(value="www.icann.org", kind="domain", created_at=now),
+        )
+        ip = ThreatIntelObservation(
+            provider="abuseipdb", status="found", started_at=now, observed_at=now,
+            expires_at=now + timedelta(minutes=15), signals={"score": 7},
+            indicator=ThreatIndicator(value="9.9.9.10", kind="ipv4", created_at=now),
+        )
+        db.add_all([incident, domain, ip])
+        db.flush()
+        incident_id, domain_id = incident.id, domain.id
+        db.add(ThreatIntelLink(observation_id=domain_id, incident_id=incident_id))
+
+    async def exercise():
+        env = {
+            "SECURITY_MCP_DATABASE_URL": reader.render_as_string(hide_password=False),
+            "SECURITY_MCP_SCOPES": "threat_intelligence",
+        }
+        async with connect_security_tools(environment=env) as client:
+            result = await call_tool(
+                client, "lookup_domain_reputation", {"domain": "WWW.ICANN.ORG."}
+            )
+            assert (
+                result["items"][0]["source_reference"]
+                == f"urn:cybersentinel:threat-intel:{domain_id}"
+            )
+            lookup = await call_tool(client, "lookup_ip_reputation", {"ip": "9.9.9.10"})
+            assert lookup["items"][0]["signals"]["score"] == 7
+            assert (
+                await call_tool(client, "lookup_ip_reputation", {"ip": "10.0.0.1"})
+            )["status"] == "invalid_request"
+            assert (
+                await call_tool(
+                    client,
+                    "lookup_domain_reputation",
+                    {"domain": "no-evidence.iana.org"},
+                )
+            )["status"] == "no_record"
+            details = await call_tool(
+                client, "get_incident_threat_intelligence", {"incident_id": incident_id}
+            )
+            assert details["total"] == 1 and details["items"][0]["id"] == domain_id
+
+    asyncio.run(exercise())

@@ -35,6 +35,9 @@ from backend.app.services.security_queries import (
     member_details,
     prediction_detail,
 )
+from backend.app.threat_intelligence.indicator_validation import public_domain, public_ip
+from backend.app.threat_intelligence.schemas import IncidentReputation, ReputationHistory
+from backend.app.threat_intelligence.service import incident_reputation, saved_reputation
 
 logger = logging.getLogger("cybersentinel.mcp.audit")
 server = MCPServer("CyberSentinel security records")
@@ -145,6 +148,47 @@ def run_read(
         return finish(
             name, Failure(status="unavailable", message="Read-only query failed.")
         )
+
+
+def read_reputation(name, indicator, normalize):
+    def query(db):
+        try:
+            value = normalize(indicator)
+        except ValueError:
+            raise HTTPException(422, "Invalid public indicator.") from None
+        return saved_reputation(db, value)
+
+    return run_read(name, "threat_intelligence", query)
+
+
+@server.tool(annotations=READ_ONLY)
+def lookup_ip_reputation(
+    ip: Annotated[str, Field(min_length=1, max_length=64)],
+) -> ReputationHistory | Failure:
+    """Read up to ten stored observations for a public IP. Makes no provider request."""
+    return read_reputation("lookup_ip_reputation", ip, public_ip)
+
+
+@server.tool(annotations=READ_ONLY)
+def lookup_domain_reputation(
+    domain: Annotated[str, Field(min_length=1, max_length=254)],
+) -> ReputationHistory | Failure:
+    """Read up to ten stored observations for a public domain. Makes no provider request."""
+    return read_reputation("lookup_domain_reputation", domain, public_domain)
+
+
+@server.tool(annotations=READ_ONLY)
+def get_incident_threat_intelligence(
+    incident_id: RecordID,
+    limit: Limit = 10,
+    offset: Offset = 0,
+) -> IncidentReputation | Failure:
+    """Read analyst-attached intelligence for one incident and its member alerts."""
+    return run_read(
+        "get_incident_threat_intelligence",
+        "threat_intelligence",
+        lambda db: incident_reputation(db, incident_id, limit, offset),
+    )
 
 
 @server.tool(annotations=READ_ONLY)

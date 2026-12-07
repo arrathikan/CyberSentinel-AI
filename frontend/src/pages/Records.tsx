@@ -184,6 +184,11 @@ function AlertInspector({ id }: { id: string }) {
                 <p>No status changes recorded.</p>
               )}
             </div>
+            <div>
+              <Link to={`/threat-intelligence?kind=alert&id=${id}`}>
+                Threat intelligence for this alert
+              </Link>
+            </div>
             <p className="muted">
               Status editing requires an authorized analyst service.
             </p>
@@ -337,32 +342,39 @@ function IncidentInspector({
         }
       >
         {incident.data ? (
-          <dl className="facts">
-            <div>
-              <dt>Status</dt>
-              <dd>
-                <Badge value={incident.data.status} />
-              </dd>
+          <>
+            <dl className="facts">
+              <div>
+                <dt>Status</dt>
+                <dd>
+                  <Badge value={incident.data.status} />
+                </dd>
+              </div>
+              <div>
+                <dt>Severity</dt>
+                <dd>
+                  <Badge value={incident.data.severity} />
+                </dd>
+              </div>
+              <div>
+                <dt>First seen</dt>
+                <dd>{date(incident.data.first_seen_at)}</dd>
+              </div>
+              <div>
+                <dt>Last seen</dt>
+                <dd>{date(incident.data.last_seen_at)}</dd>
+              </div>
+              <div>
+                <dt>Associated alerts</dt>
+                <dd>{members.data?.total ?? "—"}</dd>
+              </div>
+            </dl>
+            <div className="panel-body">
+              <Link to={`/threat-intelligence?kind=incident&id=${id}`}>
+                Threat intelligence for this incident
+              </Link>
             </div>
-            <div>
-              <dt>Severity</dt>
-              <dd>
-                <Badge value={incident.data.severity} />
-              </dd>
-            </div>
-            <div>
-              <dt>First seen</dt>
-              <dd>{date(incident.data.first_seen_at)}</dd>
-            </div>
-            <div>
-              <dt>Last seen</dt>
-              <dd>{date(incident.data.last_seen_at)}</dd>
-            </div>
-            <div>
-              <dt>Associated alerts</dt>
-              <dd>{members.data?.total ?? "—"}</dd>
-            </div>
-          </dl>
+          </>
         ) : (
           <QueryState query={incident} empty="Incident not found." />
         )}
