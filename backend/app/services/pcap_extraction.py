@@ -174,37 +174,41 @@ def transport(frame, original):
     if len(frame) < 14:
         return "incomplete_headers"
     kind = int.from_bytes(frame[12:14], "big")
+    return ip_transport(frame[14:], original - 14, kind)
+
+
+def ip_transport(frame, original, kind):
     if kind == 0x0800:
-        if len(frame) < 34 or frame[14] >> 4 != 4:
+        if len(frame) < 20 or frame[0] >> 4 != 4:
             return "incomplete_headers"
-        header_length = (frame[14] & 15) * 4
-        total_length = int.from_bytes(frame[16:18], "big")
+        header_length = (frame[0] & 15) * 4
+        total_length = int.from_bytes(frame[2:4], "big")
         if (
             header_length < 20
             or header_length > total_length
-            or 14 + total_length > original
+            or total_length > original
         ):
             return "incomplete_headers"
-        if int.from_bytes(frame[20:22], "big") & 0x3FFF:
+        if int.from_bytes(frame[6:8], "big") & 0x3FFF:
             return "unsupported_packets"
         protocol, source, destination = (
-            frame[23],
-            bytes(frame[26:30]),
-            bytes(frame[30:34]),
+            frame[9],
+            bytes(frame[12:16]),
+            bytes(frame[16:20]),
         )
-        header = frame[14 + header_length : 14 + total_length]
+        header = frame[header_length:total_length]
     elif kind == 0x86DD:
-        if len(frame) < 54 or frame[14] >> 4 != 6:
+        if len(frame) < 40 or frame[0] >> 4 != 6:
             return "incomplete_headers"
-        payload_length = int.from_bytes(frame[18:20], "big")
-        if 54 + payload_length > original:
+        payload_length = int.from_bytes(frame[4:6], "big")
+        if 40 + payload_length > original:
             return "incomplete_headers"
         protocol, source, destination = (
-            frame[20],
-            bytes(frame[22:38]),
-            bytes(frame[38:54]),
+            frame[6],
+            bytes(frame[8:24]),
+            bytes(frame[24:40]),
         )
-        header = frame[54 : 54 + payload_length]
+        header = frame[40 : 40 + payload_length]
     else:
         return "unsupported_packets"
     if protocol not in (6, 17):
@@ -240,6 +244,19 @@ class Flow:
     fin: set[int] = field(default_factory=set)
     truncated: bool = False
     close_reason: str = "capture_end"
+
+    def observe(self, timestamp, source, original, truncated, flags):
+        direction = int(source != self.source)
+        self.end = timestamp
+        self.packets[direction] += 1
+        self.wire_bytes[direction] += original
+        self.truncated |= truncated
+        if flags & 1:
+            self.fin.add(direction)
+        if flags & 4 or len(self.fin) == 2:
+            self.close_reason = "tcp_reset" if flags & 4 else "tcp_fin"
+            return True
+        return False
 
     def report(self, secret):
         return {
@@ -320,15 +337,7 @@ def inspect_capture(raw, extension, max_packets, max_flows):
             )
             flows.append(flow)
             active[key] = flow
-        direction = int(source != flow.source)
-        flow.end = timestamp
-        flow.packets[direction] += 1
-        flow.wire_bytes[direction] += original
-        flow.truncated |= truncated
-        if flags & 1:
-            flow.fin.add(direction)
-        if flags & 4 or len(flow.fin) == 2:
-            flow.close_reason = "tcp_reset" if flags & 4 else "tcp_fin"
+        if flow.observe(timestamp, source, original, truncated, flags):
             del active[key]
     if not counts["total_packets"]:
         raise CaptureError("empty_capture", "The capture contains no packets.")

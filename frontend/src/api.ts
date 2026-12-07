@@ -16,7 +16,10 @@ export type Model = {
   model: string;
   feature_count: number;
   required_features: string[];
-  live_monitoring?: { available: false; reason: "collector_not_configured" };
+  live_monitoring?: {
+    available: boolean;
+    reason: "collector_not_configured" | "operator_access_required";
+  };
   csv_limits?: { max_bytes: number; max_rows: number };
   threshold: number;
 };
@@ -141,7 +144,11 @@ export async function request<T>(
             503: "The API or its database is unavailable.",
           } as Record<number, string>
         )[response.status] ?? "The API could not complete this request.";
-      if (path.startsWith("/api/v1/traffic/pcap")) {
+      if (path.startsWith("/api/v1/monitoring/")) {
+        const payload = await response.json().catch(() => null);
+        if (typeof payload?.detail === "string" && payload.detail.length <= 240)
+          message = payload.detail;
+      } else if (path.startsWith("/api/v1/traffic/pcap")) {
         const payload = await response.json().catch(() => null);
         const detail = payload?.detail?.message;
         if (typeof detail === "string" && detail.length <= 300)

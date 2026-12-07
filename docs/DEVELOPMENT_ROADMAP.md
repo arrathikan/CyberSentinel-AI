@@ -141,3 +141,13 @@ pseudonymized flow diagnostics. The trained artifact uses legacy CIC-IDS2017
 features. Capture-based inference remains blocked pending matched PCAP-to-CSV
 reference tests that prove parity for all 78 features. Real-time capture is a
 separate capability. See the [PCAP diagnostics guide](pcap-diagnostics.md).
+
+
+## Live Monitoring (partial)
+
+The local operator dashboard controls an isolated, allowlisted libpcap collector.
+It shows bounded bidirectional flow diagnostics, PostgreSQL session history,
+and live status through polling. Local verification confirmed the macOS
+capture-permission failure path. Successful capture still requires a permitted
+interface. ML scoring remains gated on trusted 78-feature parity. See the
+[live monitoring guide](live-monitoring.md).

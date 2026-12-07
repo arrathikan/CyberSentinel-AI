@@ -87,13 +87,17 @@ class PredictionResponse(BaseModel):
 @router.get("/model-info")
 def get_model_info(request: Request):
     predictor = request.app.state.predictor
+    capture_configured = request.app.state.monitoring.settings.configured()
 
     return {
         "model": predictor.model_name,
         "feature_count": len(predictor.features),
         "required_features": predictor.features,
         "threshold": predictor.threshold,
-        "live_monitoring": {"available": False, "reason": "collector_not_configured"},
+        "live_monitoring": {
+            "available": capture_configured,
+            "reason": "operator_access_required" if capture_configured else "collector_not_configured",
+        },
         "csv_limits": request.app.state.batch_limits.model_dump(),
     }
 

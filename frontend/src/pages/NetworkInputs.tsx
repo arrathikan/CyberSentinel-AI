@@ -6,6 +6,7 @@ import benchmark from "../examples/benchmark-flow.json";
 import { benchmarkFeatures } from "../prediction-input";
 import { Predictions } from "./Predictions";
 import { PcapAnalysis } from "./PcapAnalysis";
+import { LiveMonitoring } from "./LiveMonitoring";
 import { TrafficAnalysis } from "./TrafficAnalysis";
 
 const methods = [
@@ -234,53 +235,5 @@ print(response.json())`}</pre>
         )}
       </Panel>
     </>
-  );
-}
-
-function LiveMonitoring() {
-  const model = useApi<Model>(`${api}/model-info`);
-  return (
-    <Panel title="Live Monitoring">
-      {model.data ? (
-        <State
-          kind="unavailable"
-          message={
-            model.data.live_monitoring?.reason === "collector_not_configured"
-              ? "Collector not configured. Live monitoring is unavailable."
-              : "The connected backend does not report a live collector."
-          }
-        />
-      ) : (
-        <QueryState
-          query={model}
-          empty="Collector availability could not be verified."
-        />
-      )}
-      <div className="panel-body stack">
-        <h3>Connection requirements</h3>
-        <ul className="plain-list">
-          <li>
-            Use a collector approved for the network and interface you operate.
-          </li>
-          <li>
-            Run a separate flow exporter or capture service with operator
-            authorization for the selected interface.
-          </li>
-          <li>
-            Validate the exporter’s feature names, units, directions, and
-            aggregation against the deployed model’s schema and known flows.
-          </li>
-          <li>
-            Connect the collector to <code>POST /api/v1/predict</code> using a
-            trusted network and authenticated gateway. Completed records
-            submitted through this endpoint are recorded as API submissions.
-          </li>
-        </ul>
-        <p>
-          For saved captures, use PCAP File Upload to inspect flow diagnostics.
-          Live capture requires a separately configured collector.
-        </p>
-      </div>
-    </Panel>
   );
 }

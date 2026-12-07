@@ -294,7 +294,9 @@ CyberSentinel-AI is designed around a flexible input selection interface.
 | CSV Upload | Upload compatible network-flow records for batch classification |
 | Manual Input | Enter the required numerical model features |
 | API Integration | Submit structured prediction requests from external applications |
-| Live Monitoring | Capture authorized network traffic and convert it into model-compatible flow records |
+| Live Monitoring | Inspect authorized live traffic through a local passive collector. XGBoost scoring is blocked pending historical feature parity. |
+
+See the [live monitoring guide](docs/live-monitoring.md) for configuration, permissions, and verification.
 
 ### Additional Input Capability: PCAP Analysis
 
@@ -624,7 +626,7 @@ The roadmap is organized into core development and advanced platform capabilitie
 | CSV upload and batch detection | Verification required |
 | Multi-input selection interface | Verification required |
 | PCAP file analysis | Verification required |
-| Live network monitoring | Planned |
+| Live network monitoring | Passive diagnostics implemented. Successful live capture and ML scoring still need verification. |
 | External threat intelligence | Planned |
 | Security knowledge graph | Planned |
 | Human-approved response simulation | Planned |

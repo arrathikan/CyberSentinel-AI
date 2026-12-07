@@ -3,7 +3,7 @@ name: PostgreSQL backend tests
 on:
   pull_request:
   push:
-    branches: [main, feature/multi-input-network-analysis, feature/pcap-traffic-analysis]
+    branches: [main, feature/multi-input-network-analysis, feature/pcap-traffic-analysis, feature/real-time-traffic-monitoring]
 
 permissions:
   contents: read
@@ -40,4 +40,4 @@ jobs:
           python -m alembic upgrade head
           python -m alembic check
       - name: Run PostgreSQL integration tests with synthetic predictions
-        run: python -m pytest -q backend/tests/test_incidents.py backend/tests/test_prediction_alerts.py backend/tests/test_drift.py backend/tests/test_security_mcp.py backend/tests/test_investigations.py backend/tests/test_batch_predictions.py backend/tests/test_pcap.py
+        run: python -m pytest -q backend/tests/test_incidents.py backend/tests/test_prediction_alerts.py backend/tests/test_drift.py backend/tests/test_security_mcp.py backend/tests/test_investigations.py backend/tests/test_batch_predictions.py backend/tests/test_pcap.py backend/tests/test_monitoring.py
