@@ -23,12 +23,14 @@ from backend.app.api.correlation import CorrelationPolicy
 from backend.app.api.drift import DriftPolicy, router as drift_router
 from backend.app.api.incidents import router as incidents_router
 from backend.app.api.investigations import router as investigations_router
+from backend.app.api.monitoring import router as monitoring_router
 from backend.app.api.pcap import PcapLimits, router as pcap_router
 from backend.app.api.predictions import router
 from backend.app.api.records import router as records_router
 from backend.app.api.severity import SeverityPolicy
 from backend.app.database.session import check_db_health
 from backend.app.ml.inference import CyberattackPredictor
+from backend.app.services.monitoring import Settings as MonitoringSettings, Supervisor
 
 PREDICTION_POST_PATHS = {
     "/api/v1/predict",
@@ -45,6 +47,12 @@ async def lifespan(app: FastAPI):
     app.state.correlation_policy = CorrelationPolicy.from_environment()
     app.state.drift_policy = DriftPolicy.from_environment()
     app.state.severity_policy = SeverityPolicy.from_environment()
+    try:
+        monitoring = MonitoringSettings.from_environment()
+    except ValueError:
+        logging.getLogger(__name__).warning("Live monitoring disabled by invalid configuration")
+        monitoring = MonitoringSettings()
+    app.state.monitoring = Supervisor(monitoring)
     app.state.prediction_posts_per_minute = int(
         os.getenv("PREDICTION_POSTS_PER_MINUTE", "120")
     )
@@ -55,10 +63,11 @@ async def lifespan(app: FastAPI):
     # Load the model once at application startup.
     app.state.predictor = CyberattackPredictor()
 
-    yield
-
-    # Release reference on application shutdown.
-    del app.state.predictor
+    try:
+        yield
+    finally:
+        await app.state.monitoring.shutdown()
+        del app.state.predictor
 
 
 app = FastAPI(
@@ -71,6 +80,7 @@ app = FastAPI(
 app.include_router(router)
 app.include_router(batches_router)
 app.include_router(pcap_router)
+app.include_router(monitoring_router)
 app.include_router(records_router)
 app.include_router(incidents_router)
 app.include_router(drift_router)

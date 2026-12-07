@@ -374,3 +374,24 @@ class PcapFlow(Base):
     flow_number: Mapped[int] = mapped_column(primary_key=True)
     protocol: Mapped[str] = mapped_column(String(3))
     diagnostics: Mapped[dict[str, Any]] = mapped_column(JSON)
+
+
+class MonitoringSession(Base):
+    __tablename__ = "monitoring_sessions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_key: Mapped[str] = mapped_column(String(64), index=True)
+    active_slot: Mapped[int | None] = mapped_column(unique=True)
+    interface: Mapped[str] = mapped_column(String(32))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    stopped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(16))
+    reason: Mapped[str | None] = mapped_column(String(48))
+    link_type: Mapped[str | None] = mapped_column(String(16))
+    model: Mapped[str] = mapped_column(String(100))
+    model_version: Mapped[str | None] = mapped_column(Text)
+    model_sha256: Mapped[str] = mapped_column(String(64))
+    extractor_version: Mapped[str] = mapped_column(String(24))
+    stats: Mapped[dict] = mapped_column(JSON)
+    activity: Mapped[list] = mapped_column(JSON)

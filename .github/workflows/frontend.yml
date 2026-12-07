@@ -3,7 +3,7 @@ name: Dashboard frontend checks
 on:
   pull_request:
   push:
-    branches: [main, feature/multi-input-network-analysis, feature/pcap-traffic-analysis]
+    branches: [main, feature/multi-input-network-analysis, feature/pcap-traffic-analysis, feature/real-time-traffic-monitoring]
 
 permissions:
   contents: read
@@ -27,5 +27,6 @@ jobs:
       - run: npm run format:check
       - run: npm test
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+        env:
+          DASHBOARD_BROWSER_CHANNEL: chrome
